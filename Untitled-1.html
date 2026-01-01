@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>3D 粒子生肖交互系统</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Segoe UI', sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; }
+        
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        
+        #controls {
+            position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+            display: flex; flex-direction: column; gap: 15px; pointer-events: auto;
+        }
+        .btn {
+            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #fff; padding: 10px 20px; cursor: pointer; backdrop-filter: blur(5px);
+            transition: all 0.3s; border-radius: 5px; text-align: right;
+        }
+        .btn:hover, .btn.active { background: rgba(215, 205, 17, 0.4); border-color: rgb(215, 196, 28); box-shadow: 0 0 10px rgb(202, 177, 15); }
+        
+        #settings {
+            position: absolute; top: 20px; right: 20px; pointer-events: auto;
+            background: rgba(0,0,0,0.5); padding: 15px; border-radius: 8px; color: #fff;
+        }
+        
+        #camera-container {
+            position: absolute; bottom: 20px; left: 20px; pointer-events: auto;
+        }
+        #camera-wrapper {
+            width: 200px; height: 150px;
+            border: 2px solid rgb(202, 187, 24); border-radius: 10px; overflow: hidden;
+            resize: both; box-shadow: 0 0 20px rgba(255, 191, 0, 0.2);
+            display: none;
+        }
+        #video-input { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        #camera-toggle {
+            background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgb(212, 209, 23);
+            padding: 5px 10px; border-radius: 5px; margin-top: 5px;
+            cursor: pointer;
+        }
+        
+        #fullscreen-btn {
+            position: absolute; bottom: 20px; right: 20px; pointer-events: auto;
+            background: none; border: 2px solid #fff; color: #fff; width: 40px; height: 40px;
+            border-radius: 50%; cursor: pointer; font-size: 20px;
+        }
+
+        #loader {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: rgb(239, 204, 11); font-size: 24px; z-index: 20;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+            margin-left: 10px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: rgb(255, 217, 0);
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        /* 复位按钮样式 */
+        #reset-btn {
+            position: absolute; 
+            top: 20px; 
+            left: 20px; 
+            pointer-events: auto;
+            background: rgba(255, 115, 0, 0.2); 
+            color: #ffffff; 
+            border: 1px solid #ffbb00;
+            padding: 10px 20px; 
+            border-radius: 6px; 
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            z-index: 100;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        #reset-btn:hover {
+            background: rgba(255, 166, 0, 0.4); 
+            box-shadow: 0 0 12px rgba(255, 196, 0, 0.6);
+        }
+    </style>
+</head>
+<body>
+
+<div id="loader">系统初始化中...</div>
+
+<div id="canvas-container"></div>
+
+<!-- 粒子复位按钮 -->
+<button id="reset-btn" onclick="resetParticles()">粒子复位</button>
+
+<div id="ui-layer">
+    <div id="settings">
+        <label>基础颜色: <input type="color" id="color-picker" value="#FFD700"></label><br><br>
+        <label>粒子密度: <input type="range" id="density-slider" min="1" max="4" step="0.1" value="2"></label><br><br>
+        <label>手势控制: 
+            <label class="toggle-switch">
+                <input type="checkbox" id="gesture-toggle" checked>
+                <span class="slider"></span>
+            </label>
+        </label>
+    </div>
+
+    <div id="controls">
+        <button class="btn active" onclick="switchModel('rat')">🐭 鼠</button>
+        <button class="btn" onclick="switchModel('ox')">🐂 牛</button>
+        <button class="btn" onclick="switchModel('tiger')">🐯 虎</button>
+        <button class="btn" onclick="switchModel('rabbit')">🐰 兔</button>
+        <button class="btn" onclick="switchModel('dragon')">🐉 龙</button>
+        <button class="btn" onclick="switchModel('snake')">🐍 蛇</button>
+        <button class="btn" onclick="switchModel('horse')">🐎 马</button>
+        <button class="btn" onclick="switchModel('goat')">🐑 羊</button>
+        <button class="btn" onclick="switchModel('monkey')">🐒 猴</button>
+        <button class="btn" onclick="switchModel('rooster')">🐔 鸡</button>
+        <button class="btn" onclick="switchModel('dog')">🐶 狗</button>
+        <button class="btn" onclick="switchModel('pig')">🐷 猪</button>
+    </div>
+
+    <div id="camera-container">
+        <div id="camera-wrapper">
+            <video id="video-input" autoplay playsinline></video>
+        </div>
+        <button id="camera-toggle" onclick="toggleCamera()">打开摄像头</button>
+    </div>
+
+    <button id="fullscreen-btn" onclick="toggleFullScreen()">⛶</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
+<script>
+    // 初始化Three.js场景
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x000000, 0.001);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 30;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    // 模型加载和粒子系统相关变量
+    const gltfLoader = new THREE.GLTFLoader();
+    let zodiacModelGeometries = {};
+    let currentModelType = 'rat';
+    let particles, geometry;
+    let baseColor = new THREE.Color(0xFFD700);
+    let targetRotation = { x: 0, y: 0 };
+    let expansionFactor = 0;
+    let particleDensity = 2;
+    let isGestureEnabled = true;
+    let cameraActive = false;
+    let isDragging = false;
+    let previousMousePosition = { x: 0, y: 0 };
+    let modelScale = 1;
+    let initialParticlePositions = [];
+    let resetting = false;
+
+    // 创建粒子纹理
+    const getTexture = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 32; canvas.height = 32;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 32, 32);
+        const texture = new THREE.Texture(canvas);
+        texture.needsUpdate = true;
+        return texture;
+    };
+
+    // 粒子材质
+    const material = new THREE.PointsMaterial({
+        size: 0.2,
+        map: getTexture(),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        vertexColors: true
+    });
+
+    // 创建生肖模型粒子系统
+    function createModel(type) {
+        if(particles) scene.remove(particles);
+        currentModelType = type;
+
+        let geo;
+        if (zodiacModelGeometries[type]) {
+            geo = zodiacModelGeometries[type];
+        } else {
+            document.getElementById('loader').textContent = `加载${getZodiacName(type)}模型中...`;
+            document.getElementById('loader').style.display = 'block';
+            loadZodiacModel(type).then(() => {
+                createModel(type);
+            });
+            return;
+        }
+
+        const mergedGeometry = new THREE.BufferGeometry();
+        if (geo.isBufferGeometry) {
+            mergedGeometry.copy(geo);
+        } else if (geo.isGeometry) {
+            mergedGeometry.fromGeometry(geo);
+        } else if (geo.children && geo.children.length > 0) {
+            const geometries = [];
+            geo.traverse(child => {
+                if (child.isMesh && child.geometry) {
+                    const cloned = child.geometry.clone();
+                    cloned.applyMatrix4(child.matrixWorld);
+                    geometries.push(cloned);
+                }
+            });
+            mergedGeometry.copy(THREE.BufferGeometryUtils.mergeBufferGeometries(geometries));
+        }
+
+        const originalPos = mergedGeometry.attributes.position.array;
+        const totalVertexCount = originalPos.length / 3;
+        
+        const sampleRatio = 0.2;
+        const targetVertexCount = Math.floor(totalVertexCount * sampleRatio);
+        const finalVertexCount = Math.max(targetVertexCount, 2000);
+
+        const count = Math.floor(finalVertexCount * particleDensity);
+        const posArray = new Float32Array(count * 3);
+        const colorArray = new Float32Array(count * 3);
+        const destinationArray = new Float32Array(count * 3);
+
+        // 新增：先均匀采样
+const indexArray = [];
+const step = Math.max(1, Math.floor(totalVertexCount / finalVertexCount));
+for (let i = 0; i < totalVertexCount; i += step) {
+    indexArray.push(i);
+}
+// 再随机补全
+const sampledIndices = new Set(indexArray);
+while (sampledIndices.size < finalVertexCount) {
+    const randomIndex = Math.floor(Math.random() * totalVertexCount);
+    sampledIndices.add(randomIndex);
+}
+const finalIndexArray = Array.from(sampledIndices); // 替换原indexArray
+
+        // 初始化粒子位置和颜色
+        initialParticlePositions = [];
+        for(let i=0; i<count; i++) {
+            const sampleIndex = indexArray[i % indexArray.length];
+            destinationArray[i*3] = originalPos[sampleIndex*3];
+            destinationArray[i*3+1] = originalPos[sampleIndex*3+1];
+            destinationArray[i*3+2] = originalPos[sampleIndex*3+2];
+            
+            // 初始位置居中
+            posArray[i*3] = 0;
+            posArray[i*3+1] = 0;
+            posArray[i*3+2] = 0;
+            initialParticlePositions.push([0, 0, 0]);
+
+            baseColor.toArray(colorArray, i*3);
+        }
+
+        geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colorArray, 3));
+        geometry.userData = { dest: destinationArray, currentSpeed: new Float32Array(count).fill(0) };
+        
+        particles = new THREE.Points(geometry, material);
+        particles.position.set(0, 0, 0);
+        scene.add(particles);
+        
+        document.getElementById('loader').style.display = 'none';
+    }
+
+    // 获取生肖名称
+    function getZodiacName(type) {
+        const names = {
+            'rat': '鼠', 'ox': '牛', 'tiger': '虎', 'rabbit': '兔',
+            'dragon': '龙', 'snake': '蛇', 'horse': '马', 'goat': '羊',
+            'monkey': '猴', 'rooster': '鸡', 'dog': '狗', 'pig': '猪'
+        };
+        return names[type] || type;
+    }
+
+    // 加载生肖模型
+    function loadZodiacModel(type) {
+        return new Promise((resolve, reject) => {
+            const modelPath = `models/${type}.glb`;
+            
+            gltfLoader.load(
+                modelPath,
+                (gltf) => {
+                    const model = gltf.scene;
+                    
+                    // 模型标准化处理
+                    const box = new THREE.Box3().setFromObject(model);
+                    const size = box.getSize(new THREE.Vector3());
+                    const maxDim = Math.max(size.x, size.y, size.z);
+                    const scale = 20 / maxDim;
+                    model.scale.set(scale, scale, scale);
+                    const center = box.getCenter(new THREE.Vector3());
+                    model.position.x = -center.x * scale;
+                    model.position.y = -center.y * scale;
+                    model.position.z = -center.z * scale;
+                    
+                    const geometries = [];
+                    model.traverse(child => {
+                        if (child.isMesh && child.geometry) {
+                            let geometry = child.geometry.clone();
+                            if (geometry.isInterleavedBufferGeometry) {
+                                geometry = geometry.toNonInterleaved();
+                            }
+                            geometry.applyMatrix4(child.matrixWorld);
+                            geometries.push(geometry);
+                        }
+                    });
+                    
+                    if (geometries.length > 0) {
+                        try {
+                            const validGeometries = geometries.filter(geo => {
+                                return geo?.attributes?.position && geo.attributes.position.array.length > 0;
+                            });
+                            if (validGeometries.length === 0) {
+                                throw new Error("无有效顶点数据的几何体");
+                            }
+                            const unifiedGeometries = validGeometries.map(geo => {
+                                const newGeo = new THREE.BufferGeometry();
+                                newGeo.setAttribute('position', geo.attributes.position.clone());
+                                return newGeo;
+                            });
+                            zodiacModelGeometries[type] = THREE.BufferGeometryUtils.mergeBufferGeometries(unifiedGeometries);
+                            resolve();
+                        } catch (error) {
+                            console.error('几何体合并错误:', error);
+                            reject(error);
+                        }
+                    } else {
+                        reject(new Error('未找到有效网格(Mesh)数据'));
+                    }
+                },
+                (xhr) => {
+                    const percent = Math.round((xhr.loaded / xhr.total) * 100);
+                    document.getElementById('loader').textContent = `加载${getZodiacName(type)}模型: ${percent}%`;
+                },
+                (error) => {
+                    console.error('模型加载错误:', error);
+                    console.error('实际加载路径:', modelPath);
+                    document.getElementById('loader').textContent = `${getZodiacName(type)}模型加载失败`;
+                    setTimeout(() => { document.getElementById('loader').style.display = 'none'; }, 2000);
+                    reject(error);
+                }
+            );
+        });
+    }
+
+    // 创建背景粒子
+    const bgGeo = new THREE.BufferGeometry();
+    const bgCount = 5000;
+    const bgPos = new Float32Array(bgCount * 3);
+    for(let i=0; i<bgCount*3; i++) bgPos[i] = (Math.random() - 0.5) * 200;
+    bgGeo.setAttribute('position', new THREE.BufferAttribute(bgPos, 3));
+    const bgParticles = new THREE.Points(bgGeo, new THREE.PointsMaterial({
+        size: 0.3, color: 0xffffff, transparent: true, opacity: 0.8
+    }));
+    scene.add(bgParticles);
+
+    // 手势控制相关
+    const videoElement = document.getElementById('video-input');
+    const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+    
+    hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+    });
+
+    hands.onResults(onResults);
+
+    const cam = new Camera(videoElement, {
+        onFrame: async () => { 
+            if (isGestureEnabled && cameraActive) {
+                await hands.send({image: videoElement}); 
+            }
+        },
+        width: 320, height: 240
+    });
+
+    // 切换摄像头状态
+    function toggleCamera() {
+        const btn = document.getElementById('camera-toggle');
+        const wrapper = document.getElementById('camera-wrapper');
+        
+        if (cameraActive) {
+            cameraActive = false;
+            wrapper.style.display = 'none';
+            btn.textContent = '打开摄像头';
+        } else {
+            cameraActive = true;
+            wrapper.style.display = 'block';
+            btn.textContent = '关闭摄像头';
+            if (!cam._videoPlaying) {
+                cam.start();
+            }
+        }
+    }
+
+    // 处理手势识别结果
+    function onResults(results) {
+        if (!isGestureEnabled || !cameraActive) return; 
+        
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+            const landmarks = results.multiHandLandmarks[0];
+            
+            // 控制旋转
+            const x = landmarks[9].x; 
+            const y = landmarks[9].y;
+            targetRotation.y = (x - 0.5) * 4; 
+            targetRotation.x = (y - 0.5) * 4;
+
+            // 控制缩放/扩展
+            const thumb = landmarks[4];
+            const indexFinger = landmarks[8];
+            const distance = Math.sqrt(Math.pow(thumb.x - indexFinger.x, 2) + Math.pow(thumb.y - indexFinger.y, 2));
+            
+            expansionFactor = THREE.MathUtils.clamp((distance - 0.05) * 5, 0, 1.5);
+        } else {
+            targetRotation.y += 0.005;
+            expansionFactor = THREE.MathUtils.lerp(expansionFactor, 0, 0.05);
+        }
+    }
+
+    // 粒子复位功能
+    function resetParticles() {
+        if (!particles || !geometry || !geometry.userData.dest) {
+            console.log("粒子或几何体未加载，无法复位");
+            return;
+        }
+
+        resetting = true;
+        const positions = geometry.attributes.position.array;
+        const dest = geometry.userData.dest;
+
+        for (let i = 0; i < positions.length; i += 3) {
+            colors[i] = baseColor.r;
+    colors[i+1] = baseColor.g;
+    colors[i+2] = baseColor.b;
+        }
+
+        particles.rotation.set(0, 0, 0);
+        targetRotation = { x: 0, y: 0 };
+        modelScale = 1;
+        expansionFactor = 0;
+        particles.scale.set(modelScale, modelScale, modelScale);
+        particles.position.set(0, 0, 0);
+        geometry.attributes.position.needsUpdate = true;
+
+        setTimeout(() => {
+            resetting = false;
+        }, 1000);
+        
+        console.log("粒子已成功复位");
+    }
+
+    // 动画循环
+    function animate() {
+        requestAnimationFrame(animate);
+
+        if (particles) {
+            // 更新旋转
+            particles.rotation.x += (targetRotation.x - particles.rotation.x) * 0.05;
+            particles.rotation.y += (targetRotation.y - particles.rotation.y) * 0.05;
+            particles.scale.set(modelScale, modelScale, modelScale);
+            particles.position.set(0, 0, 0);
+
+            // 更新粒子位置
+            const positions = particles.geometry.attributes.position.array;
+            const dest = particles.geometry.userData.dest;
+            const colors = particles.geometry.attributes.color.array;
+            const speedFactor = resetting ? 0.3 : 0.1;
+            const brightnessFactor = 1 + (expansionFactor / 1.5); // 1.5是expansionFactor最大值，亮度区间1~2倍
+
+            for (let i = 0; i < positions.length; i += 3) {
+                let tx = dest[i];
+                let ty = dest[i+1];
+                let tz = dest[i+2];
+
+                // 处理扩展效果
+                if (expansionFactor > 0.1) {
+                    tx *= (1 + expansionFactor * 2);
+                    ty *= (1 + expansionFactor * 2);
+                    tz *= (1 + expansionFactor * 2);
+                    tx += (Math.random()-0.5) * expansionFactor * 2;
+                    ty += (Math.random()-0.5) * expansionFactor * 2;
+                    tz += (Math.random()-0.5) * expansionFactor * 2;
+                }
+
+                // 平滑过渡到目标位置
+                positions[i] += (tx - positions[i]) * speedFactor;
+                positions[i+1] += (ty - positions[i+1]) * speedFactor;
+                positions[i+2] += (tz - positions[i+2]) * speedFactor;
+
+                // 更新颜色
+                colors[i] = Math.min(baseColor.r * brightnessFactor, 1);
+                colors[i+1] = Math.min(baseColor.g * brightnessFactor, 1);
+                colors[i+2] = Math.min(baseColor.b * brightnessFactor, 1);
+            }
+            particles.geometry.attributes.position.needsUpdate = true;
+            particles.geometry.attributes.color.needsUpdate = true;
+        }
+
+        // 背景粒子动画
+        bgParticles.rotation.y += 0.0005;
+
+        renderer.render(scene, camera);
+
+    }
+
+    // 切换生肖模型
+    window.switchModel = (type) => {
+        document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        createModel(type);
+    };
+
+    // 颜色选择器事件
+    document.getElementById('color-picker').addEventListener('input', (e) => {
+        baseColor.set(e.target.value);
+    });
+
+    // 粒子密度调整
+    document.getElementById('density-slider').addEventListener('input', (e) => {
+        particleDensity = parseFloat(e.target.value);
+        createModel(currentModelType);
+    });
+
+    // 手势控制开关
+    document.getElementById('gesture-toggle').addEventListener('change', (e) => {
+        isGestureEnabled = e.target.checked;
+    });
+
+    // 全屏切换
+    window.toggleFullScreen = () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else if (document.exitFullscreen) document.exitFullscreen();
+    };
+
+    // 鼠标拖动控制旋转
+    renderer.domElement.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        previousMousePosition = {
+            x: e.clientX,
+            y: e.clientY
+        };
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isDragging || (isGestureEnabled && cameraActive)) return;
+        
+        const deltaMove = {
+            x: e.clientX - previousMousePosition.x,
+            y: e.clientY - previousMousePosition.y
+        };
+
+        if (particles) {
+            particles.rotation.y += deltaMove.x * 0.01;
+            particles.rotation.x += deltaMove.y * 0.01;
+            targetRotation.x = particles.rotation.x;
+            targetRotation.y = particles.rotation.y;
+        }
+
+        previousMousePosition = {
+            x: e.clientX,
+            y: e.clientY
+        };
+    });
+
+    window.addEventListener('mouseup', () => {
+        isDragging = false;
+    });
+
+    // 鼠标滚轮缩放
+    window.addEventListener('wheel', (e) => {
+        if (isGestureEnabled && cameraActive) return;
+        
+        const scaleFactor = 0.05;
+        if (e.deltaY < 0) {
+            modelScale = Math.min(modelScale + scaleFactor, 3);
+        } else {
+            modelScale = Math.max(modelScale - scaleFactor, 0.3);
+        }
+    });
+
+    // 窗口大小调整
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // 初始化
+    createModel('rat');
+    animate();
+</script>
+</body>
+</html>

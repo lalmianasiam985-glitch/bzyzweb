@@ -1,0 +1,1954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>华夏生肖·数字图腾</title>
+    <style>
+        :root {
+            --primary-gold: #ffd700;
+            --primary-red: #e34234;
+            --bg-dark: #0a0a0a;
+            --bg-panel: rgba(30, 0, 0, 0.85);
+            --shadow-gold: 0 0 30px rgba(255, 215, 0, 0.3);
+        }
+        .theme-light {
+            --primary-gold: #d4af37;
+            --primary-red: #c03428;
+            --bg-dark: #f8f5f0;
+            --bg-panel: rgba(255, 253, 245, 0.85);
+            --shadow-gold: 0 0 30px rgba(212, 175, 55, 0.2);
+        }
+        body { margin: 0; background-color: var(--bg-dark); color: var(--primary-gold); font-family: "STSong", "SimSun", serif; overflow-x: hidden; overflow-y: auto; transition: background-color 0.5s ease; padding: 0;
+        font-family: "Noto Serif SC", serif;background: #000; 
+        /* 新增的背景纹理+渐变 */
+        background: linear-gradient(rgba(15, 5, 0, 0.95), rgba(20, 10, 0, 0.98)), 
+                    url("./images/bg-texture.png") repeat;background-size: 200px;color: #fff;min-height: 100vh; }
+        #canvas-container { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; }
+        #bg-grid { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -2; opacity: 0.15; }
+        #ui-panel { 
+            will-change: transform; /* 关键：提示浏览器提前优化transform */
+    transform: translateZ(0); /* 触发GPU硬件加速 */
+    position: fixed; 
+    top: 30px; 
+    left: 30px; 
+    z-index: 100; 
+    width: 280px; 
+    background: var(--bg-panel); 
+    padding: 20px; 
+    border: 1px solid var(--primary-red); 
+    backdrop-filter: blur(10px); 
+    border-radius: 8px; 
+    box-shadow: var(--shadow-gold); 
+    cursor: move; /* 拖动时显示移动光标 */
+    transition: all 0.3s ease; /* 折叠/展开过渡动画 */
+    overflow: hidden; /* 隐藏溢出内容 */
+}
+#ui-panel.dragging {
+    box-shadow: none !important; /* 拖拽中关闭阴影，结束后恢复 */
+}
+/* 折叠状态样式 */
+#ui-panel.collapsed { 
+    width: 40px; /* 折叠后只留一个小方块 */
+    height: 40px; 
+    padding: 0; 
+    border-radius: 50%; /* 折叠后变圆形 */
+}
+/* 折叠时隐藏内部内容 */
+#ui-panel.collapsed .controls,
+#ui-panel.collapsed h2 { 
+    display: none; 
+}
+/* 折叠状态下显示展开图标 */
+#ui-panel.collapsed::after { 
+    content: '📌'; 
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -50%); 
+    font-size: 18px; 
+}
+/* 标题区域单独设置光标（非拖动） */
+#ui-panel h2 { 
+    cursor: default; 
+    user-select: none; /* 禁止选中文字 */
+}
+        .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 15px; }
+        .controls button { background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.4); color: var(--primary-gold); padding: 8px 0; cursor: pointer; transition: 0.3s; border-radius: 4px; }
+        .controls button:hover { background: var(--primary-red); color: #fff; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(227, 66, 52, 0.4); }
+        .controls button.active { background: var(--primary-gold); color: #1e0000; border-color: var(--primary-gold); font-weight: bold; }
+        
+        /* 顶部功能栏 */
+        #top-bar { position: fixed; top: 30px; right: 30px; z-index: 100; display: flex; gap: 15px; align-items: center; }
+        .theme-btn, .pair-btn, .firework-btn { background: var(--bg-panel); border: 1px solid var(--primary-gold); color: var(--primary-gold); padding: 8px 15px; border-radius: 20px; cursor: pointer; transition: 0.3s; backdrop-filter: blur(5px); }
+        .theme-btn:hover, .pair-btn:hover, .firework-btn:hover { background: var(--primary-red); color: #fff; border-color: var(--primary-red); }
+        /* 新增3D模式按钮样式 */
+        .mode-btn { background: var(--bg-panel); border: 1px solid var(--primary-gold); color: var(--primary-gold); padding: 8px 15px; border-radius: 20px; cursor: pointer; transition: 0.3s; backdrop-filter: blur(5px); }
+        .mode-btn:hover, .mode-btn.active { background: var(--primary-gold); color: #1e0000; border-color: var(--primary-gold); }
+        /* 内容区布局 */
+        #article-section { position: relative; z-index: 10; margin-top: 100vh; background: linear-gradient(to bottom, transparent, var(--bg-dark) 15%, var(--bg-dark) 100%); padding: 80px 20px; min-height: 100vh; }
+        #text-card { max-width: 900px; margin: 0 auto 60px; background: rgba(15, 15, 15, 0.9); padding: 50px; border-top: 4px solid var(--primary-red); backdrop-filter: blur(15px); display: flex; gap: 40px; align-items: center; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.7); }
+        /* 新增主题切换适配，和年度运势模块样式统一 */
+        .theme-light #text-card { background: rgba(255, 253, 245, 0.9); box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        
+        .art-box { flex: 0 0 300px; height: 400px; border: 1px solid var(--primary-gold); overflow: hidden; position: relative; border-radius: 4px; box-shadow: 0 0 20px rgba(255, 215, 0, 0.2); }
+        .art-box::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(45deg, rgba(227, 66, 52, 0.1), rgba(255, 215, 0, 0.1)); pointer-events: none; }
+        #info-img { width: 100%; height: 100%; object-fit: cover; transition: transform 1s ease; }
+        .art-box:hover #info-img { transform: scale(1.05); }
+        .text-content { flex: 1; }
+        
+        #info-title { font-size: 38px; margin: 0; background: linear-gradient(to bottom, #fff, var(--primary-gold)); -webkit-background-clip: text;background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 2px 10px rgba(255, 215, 0, 0.3);position: relative;display: inline-block; }
+       
+        #info-title::after {content: '';position: absolute;bottom: -5px;left: 0;width: 0;height: 2px;background: linear-gradient(to right, var(--primary-red), var(--primary-gold));transition: width 0.6s ease;}
+
+        #text-card:hover #info-title::after {width: 100%;}
+        #info-tagline { color: var(--primary-red); letter-spacing: 2px; margin: 10px 0 20px 0; font-size: 18px; border-left: 3px solid var(--primary-red); padding-left: 10px; }
+        #info-desc { line-height: 2; color: #ccc; text-align: justify; font-size: 16px; }
+        /* 新增：浅色主题下文字变深灰色，和年度运势模块文字颜色一致 */
+        .theme-light #info-desc { color: #333; }  
+        
+        /* 运势卡片 */
+        #fortune-card { max-width: 900px; margin: 0 auto 60px; background: rgba(15, 15, 0, 0.9); padding: 40px; border-radius: 8px; border-left: 4px solid var(--primary-gold); backdrop-filter: blur(15px); box-shadow: 0 10px 40px rgba(0,0,0,0.7); }
+        .theme-light #fortune-card { background: rgba(255, 253, 245, 0.9); }
+        #fortune-title { font-size: 28px; margin: 0 0 20px; color: var(--primary-gold); display: flex; align-items: center; gap: 10px; }
+        #fortune-title::before { content: '✨'; font-size: 24px; }
+        .fortune-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+        .fortune-item { background: rgba(255, 215, 0, 0.05); padding: 15px; border-radius: 6px; border: 1px solid rgba(255, 215, 0, 0.2); }
+        .theme-light .fortune-item { background: rgba(212, 175, 55, 0.05); border-color: rgba(212, 175, 55, 0.2); }
+        .fortune-label { color: var(--primary-red); font-weight: bold; margin-bottom: 8px; display: block; }
+        .fortune-value { color: #eee; line-height: 1.6; }
+        .theme-light .fortune-value { color: #333; }
+        
+        /* 生肖配对模块 */
+        #pairing-section { max-width: 900px; margin: 0 auto 60px; background: rgba(15, 15, 0, 0.9); padding: 40px; border-radius: 8px; backdrop-filter: blur(15px); box-shadow: 0 10px 40px rgba(0,0,0,0.7); }
+        .theme-light #pairing-section { background: rgba(255, 253, 245, 0.9); }
+        #pairing-title { font-size: 28px; margin: 0 0 25px; color: var(--primary-gold); display: flex; align-items: center; gap: 10px; }
+        #pairing-title::before { content: '❤️'; font-size: 24px; }
+        .pairing-selector { display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+        .pair-select { flex: 1; min-width: 150px; background: rgba(0,0,0,0.7); border: 1px solid var(--primary-gold); color: var(--primary-gold); padding: 10px; border-radius: 4px; outline: none; font-size: 16px; }
+        .theme-light .pair-select { background: rgba(255,255,255,0.7); }
+        #pair-result { background: rgba(255, 215, 0, 0.05); padding: 20px; border-radius: 6px; border: 1px solid rgba(255, 215, 0, 0.2); }
+        .theme-light #pair-result { background: rgba(212, 175, 55, 0.05); border-color: rgba(212, 175, 55, 0.2); }
+        #pair-result-title { color: var(--primary-red); font-size: 20px; margin: 0 0 10px; }
+        #pair-result-desc { color: #eee; line-height: 1.8; font-size: 16px; }
+        .theme-light #pair-result-desc { color: #333; }
+        
+        /* 传统纹样模块样式 */
+#patterns-section {
+    max-width: 1200px;
+    margin: 0 auto 80px;
+    padding: 40px;
+    background: var(--bg-panel);
+    border-radius: 8px;
+    backdrop-filter: blur(15px);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+
+.theme-light #patterns-section {
+    box-shadow: 0 10px 40px rgba(0,0,0,0.05);
+}
+
+#patterns-title {
+    font-size: 28px;
+    margin: 0 0 30px;
+    color: var(--primary-gold);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#patterns-title::before {
+    content: '🎨';
+    font-size: 24px;
+}
+
+.pattern-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 30px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+}
+
+.theme-light .pattern-filters {
+    border-bottom-color: rgba(212, 175, 55, 0.2);
+}
+
+.pattern-filter-btn {
+    background: rgba(255, 215, 0, 0.05);
+    border: 1px solid rgba(255, 215, 0, 0.3);
+    color: var(--primary-gold);
+    padding: 6px 15px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.theme-light .pattern-filter-btn {
+    background: rgba(212, 175, 55, 0.05);
+    border-color: rgba(212, 175, 55, 0.3);
+}
+
+.pattern-filter-btn.active {
+    background: var(--primary-gold);
+    color: #1e0000;
+    border-color: var(--primary-gold);
+}
+
+.patterns-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 25px;
+}
+
+ .text-card, #fortune-card, #pairing-section, #patterns-section {
+        border: 2px solid transparent;
+        border-image: linear-gradient(to right, #FF6B6B, #FFD700, #6BFF6B) 1;
+        box-shadow: 0 0 20px rgba(255, 215, 0, 0.1), 
+                    inset 0 0 10px rgba(255, 215, 0, 0.05);
+        border-radius: 12px !important;
+        padding: 25px !important;
+        position: relative;
+    }
+    .text-card h2::before, #fortune-title::before, 
+    #pairing-title::before, #patterns-title::before {
+        content: "❖";
+        color: #FFD700;
+        margin-right: 10px;
+        font-size: 20px;
+    }
+
+.pattern-card {
+    background: rgba(0,0,0,0.3);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: all 0.4s ease;
+    border: 1px solid transparent;
+}
+
+ .pattern-card {
+        background: rgba(0,0,0,0.4) url("./images/card-texture.png") repeat;
+        background-size: 100px;
+        border: 1px solid rgba(255, 215, 0, 0.2);
+        transform-style: preserve-3d;
+        perspective: 1000px;
+    }
+    .pattern-card:hover {
+        transform: translateY(-8px) rotateY(5deg);
+        box-shadow: 0 20px 30px rgba(0,0,0,0.4), 0 0 15px rgba(255, 215, 0, 0.2);
+    }
+    .pattern-name {
+        position: relative;
+        padding-bottom: 8px;
+    }
+    .pattern-name::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 50px;
+        height: 2px;
+        background: linear-gradient(to right, #FFD700, transparent);
+    }
+
+.theme-light .pattern-card {
+    background: rgba(255,255,255,0.7);
+}
+
+.pattern-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 15px 30px rgba(0,0,0,0.3);
+    border-color: var(--primary-gold);
+}
+
+.pattern-image-container {
+    height: 200px;
+    overflow: hidden;
+    position: relative;
+}
+
+.pattern-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.7s ease;
+}
+
+.pattern-card:hover .pattern-image {
+    transform: scale(1.08);
+}
+
+.pattern-zodiac-tag {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--primary-red);
+    color: white;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+}
+
+.pattern-info {
+    padding: 20px;
+}
+
+.pattern-name {
+    margin: 0 0 10px;
+    color: var(--primary-gold);
+    font-size: 18px;
+}
+
+.pattern-description {
+    color: #ddd;
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 0;
+}
+
+.pattern-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 30px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+    /* 新增：限制最大宽度，避免溢出 */
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.decorated-btn {
+    /* 原有基础样式保留 */
+    position: absolute;
+    top: 70px;
+    left: 20px;
+    pointer-events: auto;
+    padding: 10px 20px;
+    border-radius: 8px; /* 略微增大圆角，更柔和 */
+    cursor: pointer;
+    backdrop-filter: blur(5px);
+    z-index: 100;
+    font-size: 14px;
+    font-weight: 500; /* 文字加粗，更醒目 */
+    transition: all 0.3s ease; /* 过渡效果，动画更流畅 */
+
+    /* 装饰样式1：渐变背景（静态时浅淡，悬浮时加深） */
+    background: linear-gradient(135deg, rgba(255, 210, 100, 0.2), rgba(255, 180, 50, 0.2));
+    /* 装饰样式2：双层边框（增强立体感） */
+    border: 1px solid rgba(255, 210, 100, 0.5);
+    box-shadow: 0 0 5px rgba(255, 210, 100, 0.2) inset; /* 内阴影，更有质感 */
+    /* 装饰样式3：文字样式（阴影提升辨识度） */
+    color: #ffffff;
+    text-shadow: 0 0 3px rgba(255, 210, 100, 0.8); /* 文字暖黄色阴影，更醒目 */
+}
+.theme-light .pattern-description {
+    color: #555;
+}
+
+        /* 节日彩蛋模块 */
+        #festival-egg { max-width: 900px; margin: 0 auto 60px; padding: 20px; text-align: center; }
+        #festival-badge { display: inline-block; background: linear-gradient(45deg, var(--primary-red), var(--primary-gold)); color: #fff; padding: 8px 25px; border-radius: 30px; font-size: 16px; font-weight: bold; box-shadow: 0 5px 15px rgba(227, 66, 52, 0.3); cursor: pointer; transition: 0.3s; }
+        #festival-badge:hover { transform: scale(1.05); box-shadow: 0 8px 20px rgba(227, 66, 52, 0.5); }
+        
+        /* 搜索框 */
+        .search-box { margin: 30px auto; max-width: 900px; border-top: 1px solid rgba(227, 66, 52, 0.5); padding-top: 15px; display: flex; gap: 10px; align-items: center; }
+        input[type="number"]#year-input { flex: 1; background: rgba(0,0,0,0.7); border: 1px solid var(--primary-gold); color: var(--primary-gold); padding: 10px; outline: none; border-radius: 4px; font-size: 16px; }
+        .theme-light input[type="number"]#year-input { background: rgba(255,255,255,0.7); }
+        input[type="number"]#year-input:focus { border-color: var(--primary-red); box-shadow: 0 0 10px rgba(227, 66, 52, 0.3); }
+        button#query-btn { padding: 10px 25px; background: var(--primary-red); color: #fff; border: none; cursor: pointer; border-radius: 4px; font-size: 16px; transition: 0.3s; }
+        button#query-btn:hover { background: #c03428; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(227, 66, 52, 0.3); }
+        
+        /* 回到顶部按钮 */
+        #back-to-top { position: fixed; bottom: 30px; right: 30px; width: 50px; height: 50px; background: var(--primary-red); color: #fff; border: none; border-radius: 50%; cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 15px rgba(227, 66, 52, 0.4); transition: 0.3s; opacity: 0; pointer-events: none; z-index: 100; }
+        #back-to-top.show { opacity: 1; pointer-events: auto; }
+        #back-to-top:hover { background: var(--primary-gold); color: #1e0000; transform: scale(1.1); }
+        
+        .corner-decoration {
+        position: fixed;
+        z-index: 1;
+        opacity: 0.6;
+        transition: all 0.5s ease;
+    }
+    .scroll-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 4px;
+        background: linear-gradient(to right, #FF6B6B, #FFD700, #6BFF6B);
+        width: 0%;
+        z-index: 99999;
+        transition: width 0.1s ease;
+    }
+
+    .corner-decoration:hover {
+        opacity: 1;
+        transform: scale(1.1);
+    }
+    .top-left {
+        top: 20px;
+        left: 20px;
+    }
+    .bottom-right {
+        bottom: 20px;
+        right: 20px;
+    }
+    @media (max-width: 768px) {
+        .corner-decoration {
+            width: 60px;
+            height: 60px;
+        }
+    }
+        /* 粒子烟花容器 */
+        #firework-container { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 99; pointer-events: none; }
+        
+        /* 响应式优化 */
+        @media (max-width: 768px) {
+            #ui-panel { width: calc(100% - 40px); left: 20px; top: 20px; }
+            #top-bar { top: auto; bottom: 20px; right: 50%; transform: translateX(50%); gap: 10px; }
+            .theme-btn, .pair-btn, .firework-btn { padding: 6px 12px; font-size: 14px; }
+            #text-card { flex-direction: column; padding: 30px; gap: 20px; }
+            .art-box { width: 100%; height: 300px; }
+            #info-title { font-size: 32px; }
+            .fortune-grid { grid-template-columns: 1fr; }
+            .pairing-selector { flex-direction: column; }
+        }
+         ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+        background: rgba(0,0,0,0.3);
+    }
+    ::-webkit-scrollbar-thumb {
+        background: linear-gradient(#FFD700, #D4AF37);
+        border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(#FFE475, #FFD700);
+    }
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: #FFD700 rgba(0,0,0,0.3);
+    }
+
+    </style>
+</head>
+<body>
+    <div class="corner-decoration top-left">
+        <svg width="80" height="80" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 10 C30 0, 70 20, 90 40 C80 60, 40 80, 10 90 C0 70, 0 30, 10 10 Z" 
+                  stroke="#D4AF37" stroke-width="2" fill="rgba(212, 175, 55, 0.1)"/>
+            <text x="50" y="50" text-anchor="middle" fill="#FFD700" font-size="16">辰</text>
+        </svg>
+    </div>
+    <div class="corner-decoration bottom-right">
+        <svg width="80" height="80" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M90 90 C70 100, 30 80, 10 60 C20 40, 60 20, 90 10 C100 30, 100 70, 90 90 Z" 
+                  stroke="#D4AF37" stroke-width="2" fill="rgba(212, 175, 55, 0.1)"/>
+            <text x="50" y="50" text-anchor="middle" fill="#FFD700" font-size="16">寅</text>
+        </svg>
+    </div>
+    <canvas id="bg-grid"></canvas>
+    <div id="canvas-container"></div>
+    <div id="firework-container"></div>
+    
+    <div id="ui-panel">
+        <h2 style="margin:0; font-size: 18px; letter-spacing: 1px; display: flex; align-items: center; gap: 8px;">
+            <span>🐉</span> 生肖灵韵 · 数字图腾
+        </h2>
+        <div id="btn-group" class="controls"></div>
+    </div>
+    
+    <!-- 新增顶部功能栏 -->
+    <div id="top-bar">
+        <button class="theme-btn" onclick="toggleTheme()">切换主题</button>
+        <button class="firework-btn" onclick="launchFirework()">粒子烟花</button>
+        <button onclick="window.location.href='Untitled-1.html'">3D模式</button>
+    </div>
+    
+    
+
+    <div id="article-section">
+        <div class="scroll-progress"></div>
+        <div id="text-card">
+            <div class="art-box">
+                <img id="info-img" src="" alt="生肖插画">
+            </div>
+            <div class="text-content">
+                <h1 id="info-title">加载中...</h1>
+                <h4 id="info-tagline">十二生肖 · 岁岁平安</h4>
+                <p id="info-desc">请选择上方按钮探索数字图腾...</p>
+            </div>
+        </div>
+        
+        <div id="fortune-card" style="opacity: 0; transform: translateY(20px); transition: 0.6s;">
+            <h2 id="fortune-title">辰龙 · 年度运势</h2>
+            <div class="fortune-grid">
+                <div class="fortune-item">
+                    <span class="fortune-label">财运</span>
+                    <span class="fortune-value" id="fortune-money">中上 - 投资需谨慎，正财稳定增长</span>
+                </div>
+                <div class="fortune-item">
+                    <span class="fortune-label">事业运</span>
+                    <span class="fortune-value" id="fortune-career">大吉 - 贵人相助，晋升机会显著</span>
+                </div>
+                <div class="fortune-item">
+                    <span class="fortune-label">感情运</span>
+                    <span class="fortune-value" id="fortune-love">中吉 - 单身遇良缘，已婚增默契</span>
+                </div>
+                <div class="fortune-item">
+                    <span class="fortune-label">健康运</span>
+                    <span class="fortune-value" id="fortune-health">中平 - 注意作息，避免过度劳累</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 新增生肖配对模块 -->
+        <div id="pairing-section">
+            <h2 id="pairing-title">生肖配对 · 缘分测试</h2>
+            <div class="pairing-selector">
+                <select class="pair-select" id="pair-1" onchange="calculatePairing()">
+                    <option value="鼠">鼠</option>
+                    <option value="牛">牛</option>
+                    <option value="虎">虎</option>
+                    <option value="兔">兔</option>
+                    <option value="龙">龙</option>
+                    <option value="蛇">蛇</option>
+                    <option value="马">马</option>
+                    <option value="羊">羊</option>
+                    <option value="猴">猴</option>
+                    <option value="鸡">鸡</option>
+                    <option value="狗">狗</option>
+                    <option value="猪">猪</option>
+                </select>
+                <select class="pair-select" id="pair-2" onchange="calculatePairing()">
+                    <option value="鼠">鼠</option>
+                    <option value="牛">牛</option>
+                    <option value="虎">虎</option>
+                    <option value="兔">兔</option>
+                    <option value="龙">龙</option>
+                    <option value="蛇">蛇</option>
+                    <option value="马">马</option>
+                    <option value="羊">羊</option>
+                    <option value="猴">猴</option>
+                    <option value="鸡">鸡</option>
+                    <option value="狗">狗</option>
+                    <option value="猪">猪</option>
+                </select>
+            </div>
+            <div id="pair-result">
+                <h3 id="pair-result-title">龙 & 龙 · 配对结果</h3>
+                <p id="pair-result-desc">双龙并驱，气场相合！你们都有着强烈的进取心和领导力，合作时能迸发出强大能量，但需注意沟通方式，避免因强势产生摩擦。感情上彼此欣赏，是事业与生活的最佳拍档，长久相伴需多些包容与退让。</p>
+            </div>
+        </div>
+
+        <!-- 【新增】在这里插入纹样展示模块的HTML代码 -->
+<div id="patterns-section">
+    <h2 id="patterns-title">生肖传统纹样 · 文化传承</h2>
+    <div class="patterns-container">
+        <div class="pattern-filters">
+            <button class="pattern-filter-btn active" data-zodiac="all">全部</button>
+            <!-- 生肖筛选按钮将通过JS动态生成 -->
+        </div>
+        <div class="patterns-grid" id="patterns-grid">
+            <!-- 纹样卡片将通过JS动态生成 -->
+        </div>
+    </div>
+</div>
+
+        <!-- 新增节日彩蛋模块 -->
+        <div id="festival-egg">
+            <div id="festival-badge" onclick="triggerEasterEgg()">🎁 点击解锁节日彩蛋</div>
+        </div>
+        
+        <div class="search-box">
+            <input type="number" id="year-input" placeholder="输入出生年份（如1990）" min="1900" max="2024">
+            <button id="query-btn" onclick="queryZodiac()">查询</button>
+        </div>
+    </div>
+    
+    <div id="back-to-top">↑</div>
+    
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.154.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.154.0/examples/jsm/",
+            "gsap": "https://unpkg.com/gsap@3.12.2/index.js"
+        }
+    }
+    </script>
+    <script type="module">
+        let is3DMode = false;
+  let particleGeometry;
+  const MODE_BUTTON = document.querySelector('.mode-btn');
+
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import gsap from 'gsap';
+        
+    // 替换原有拖拽逻辑：优化不跟手问题
+let isDragging = false;
+let startX, startY;
+let offsetX = 0, offsetY = 0; // 元素初始偏移量
+const uiPanel = document.getElementById('ui-panel');
+
+// 自动折叠与悬停展开功能
+let autoCollapseTimer;
+let expandTimer;
+const AUTO_COLLAPSE_DELAY = 5000; // 5秒自动折叠
+const EXPAND_DELAY = 200; // 0.2秒悬停展开
+
+// 重置自动折叠计时器
+function resetAutoCollapse() {
+    clearTimeout(autoCollapseTimer);
+    if (!uiPanel.classList.contains('collapsed')) {
+        autoCollapseTimer = setTimeout(() => {
+            uiPanel.classList.add('collapsed');
+        }, AUTO_COLLAPSE_DELAY);
+    }
+}
+
+// 鼠标进入时处理
+uiPanel.addEventListener('mouseenter', () => {
+    clearTimeout(expandTimer);
+    clearTimeout(autoCollapseTimer);
+    
+    // 折叠状态下鼠标悬停1.3秒后展开
+    if (uiPanel.classList.contains('collapsed')) {
+        expandTimer = setTimeout(() => {
+            uiPanel.classList.remove('collapsed');
+            resetAutoCollapse(); // 展开后重新计时自动折叠
+        }, EXPAND_DELAY);
+    }
+});
+
+// 鼠标离开时处理
+uiPanel.addEventListener('mouseleave', () => {
+    clearTimeout(expandTimer);
+    resetAutoCollapse();
+});
+
+// 1. 节流函数（限制mousemove执行频率，16ms=60fps）
+function throttle(fn, delay = 16) {
+    let inThrottle = false;
+    return function(...args) {
+        if (!inThrottle) {
+            fn.apply(this, args);
+            inThrottle = true;
+            setTimeout(() => inThrottle = false, delay);
+        }
+    };
+}
+
+// 2. 计算新位置（用transform，不触发重排）
+const updatePosition = throttle((x, y) => {
+    // 限制边界：不超出屏幕
+    const panelWidth = uiPanel.offsetWidth;
+    const panelHeight = uiPanel.offsetHeight;
+    const maxX = window.innerWidth - panelWidth;
+    const maxY = window.innerHeight - panelHeight;
+    // 计算最终位置（避免超出屏幕）
+    const finalX = Math.max(0, Math.min(x - offsetX, maxX));
+    const finalY = Math.max(0, Math.min(y - offsetY, maxY));
+    // 关键：用transform替代left/top，无重排，更跟手
+    uiPanel.style.transform = `translate(${finalX}px, ${finalY}px)`;
+});
+
+// 3. 开始拖拽（用pointerdown替代mousedown，支持多设备）
+uiPanel.addEventListener('pointerdown', (e) => {
+     
+    isDragging = true;
+    // 记录初始位置（鼠标相对于屏幕+元素当前偏移）
+    startX = e.clientX;
+    startY = e.clientY;
+
+    // 清除所有计时器，拖拽时不自动折叠
+    clearTimeout(autoCollapseTimer);
+    clearTimeout(expandTimer);
+
+    // 获取元素当前transform偏移（解决刷新后位置记忆问题）
+    const transform = window.getComputedStyle(uiPanel).transform;
+    if (transform !== 'none') {
+        const matrix = new DOMMatrix(transform);
+        offsetX = startX - matrix.e; // 计算鼠标在元素内的偏移
+        offsetY = startY - matrix.f;
+    } else {
+        // 初始状态：从left/top转换为transform偏移
+        offsetX = startX - uiPanel.offsetLeft;
+        offsetY = startY - uiPanel.offsetTop;
+    }
+    
+    // 关键：指针捕获，防止鼠标快移时事件丢失
+    e.target.setPointerCapture(e.pointerId);
+    // 拖拽中添加类（关闭阴影）
+    uiPanel.classList.add('dragging');
+});
+
+// 4. 拖拽中（节流更新位置，更跟手）
+document.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    // 用节流后的函数更新位置，避免频繁执行
+    updatePosition(e.clientX, e.clientY);
+});
+
+// 5. 结束拖拽（释放指针+恢复样式）
+function endDrag(e) {
+    if (!isDragging) return;
+    
+    isDragging = false;
+    // 释放指针捕获，清理事件
+    e?.target?.releasePointerCapture(e.pointerId);
+    // 恢复阴影和样式
+    uiPanel.classList.remove('dragging');
+    // 拖拽结束后重置自动折叠计时器
+    if (!uiPanel.classList.contains('collapsed')) {
+        resetAutoCollapse();
+    }
+}
+// 绑定结束事件（pointerup+pointercancel，防止异常）
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+
+// 6. 点击切换折叠/展开（保留原有功能）
+uiPanel.addEventListener('click', (e) => {
+    // 拖拽中不触发点击（避免误操作）
+    if (isDragging) return;
+    // 只点击面板本身时切换折叠
+    if (e.target === uiPanel || e.target === uiPanel.querySelector('h2')) {
+        uiPanel.classList.toggle('collapsed');
+    }
+});
+
+        // 1. 扩展数据配置（新增配对数据、节日彩蛋）
+        const zodiacs = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"];
+        const zodiacContent = {
+            "龙": { 
+                title: "辰龙 · 祥瑞图腾", 
+                tagline: "九似之长，中华民族之象征", 
+                desc: "龙是华夏文明的图腾，代表尊贵与兴旺。在粒子幻境中，龙形以蜿蜒之姿呈现，金粉流动象征灵韵生生不息。", 
+                interactiveColor: { r: 1.0, g: 0.9, b: 0.4 }, 
+                art: "./images/art4.jpg",
+                fortune: {
+                    money: "中上 - 投资需谨慎，正财稳定增长",
+                    career: "大吉 - 贵人相助，晋升机会显著",
+                    love: "中吉 - 单身遇良缘，已婚增默契",
+                    health: "中平 - 注意作息，避免过度劳累"
+                },
+                patterns: [
+            {
+                name: "云龙纹",
+                description: "龙纹与云纹相结合，象征至高无上的权威与吉祥，常用于古代皇家器物。龙在云中穿梭，寓意神龙见首不见尾的神秘与威严。",
+                image: "./images/patterns/dragon-cloud.jpg"
+            },
+            {
+                name: "夔龙纹",
+                description: "单足龙形纹样，盛行于商周时期，常装饰于青铜礼器，具有神秘的宗教色彩，象征着驱邪避灾的力量。",
+                image: "./images/patterns/dragon-kui.jpg"
+            }
+        ]
+            },
+            "虎": { 
+                title: "寅虎 · 威震八方", 
+                tagline: "百兽之王，镇宅辟邪之神", 
+                desc: "虎纹象征威武与勇猛。古代兵权用‘虎符’，民间则有虎头鞋、虎头帽祈求孩童平安。", 
+                interactiveColor: { r: 1.0, g: 0.3, b: 0.1 }, 
+                art: "./images/art2.jpg",
+                fortune: {
+                    money: "中吉 - 偏财机遇多，需把握时机",
+                    career: "中上 - 能力凸显，易获领导赏识",
+                    love: "中平 - 沟通为要，避免争执",
+                    health: "中上 - 精力充沛，注意运动防护"
+                },
+                patterns: [
+        {
+            name: "白虎纹",
+            description: "四象之一的西方白虎纹样，象征威武与守护，常用于古代兵器与服饰，寓意驱邪避凶、威震四方。",
+            image: "./images/patterns/tiger-white.jpg"
+        },
+        {
+            name: "虎头纹",
+            description: "夸张的虎头造型纹样，民间多用于儿童鞋帽，寓意“虎镇百邪”，保护孩童健康成长，是传统民俗纹样的经典。",
+            image: "./images/patterns/tiger-head.jpg"
+        }
+    ]
+            },
+            "兔": { 
+                title: "卯兔 · 灵韵仙踪", 
+                tagline: "温良灵动，福寿安康", 
+                desc: "兔象征着温婉与祥瑞，在民间传说中常和月亮、长生相关，其纹样常搭配桂花元素，寓意团圆美满。", 
+                interactiveColor: { r: 0.5, g: 1.0, b: 0.7 }, 
+                art: "./images/art3.jpg",
+                fortune: {
+                    money: "中平 - 收支平衡，适合稳健理财",
+                    career: "中吉 - 人际关系佳，协作顺畅",
+                    love: "大吉 - 感情升温，喜事将近",
+                    health: "中吉 - 身心舒畅，注意饮食均衡"
+                },
+                patterns: [
+        {
+            name: "玉兔纹",
+            description: "以月宫玉兔捣药为原型，象征长寿、吉祥，常见于明清瓷器与刺绣，是中秋文化的核心纹样之一。",
+            image: "./images/patterns/rabbit-jade.jpg"
+        },
+        {
+            name: "双兔纹",
+            description: "两只白兔相伴的纹样，寓意成双成对、和睦美满，多用于婚嫁服饰与饰品，体现对美好姻缘的祝福。",
+            image: "./images/patterns/rabbit-pair.jpg"
+        }
+    ]
+            },
+            "蛇": { 
+                title: "巳蛇 · 灵智潜锋", 
+                tagline: "幽婉灵秀，转运纳福", 
+                desc: "蛇象征着智慧与蜕变，传统民俗里，蛇的形象常寓意祛灾除厄，也代表着生命的新生与成长。", 
+                interactiveColor: { r: 0.2, g: 0.8, b: 0.6 }, 
+                art: "./images/art5.jpg",
+                fortune: {
+                    money: "中上 - 理财眼光准，收益可观",
+                    career: "中平 - 稳步发展，积累经验",
+                    love: "中上 - 心意相通，感情稳定",
+                    health: "中平 - 注意关节养护，避免潮湿"
+                },
+                patterns: [
+        {
+            name: "蟠蛇纹",
+            description: "盘绕的蛇形纹样，盛行于商周青铜器，象征神秘的生命力与繁衍，是上古图腾文化的重要遗存。",
+            image: "./images/patterns/snake-coiled.jpg"
+        },
+        {
+            name: "灵蛇纹",
+            description: "灵动的蛇纹与花卉结合，寓意智慧与祥瑞，唐宋时期多用于丝绸纹样，体现对自然生命力的赞美。",
+            image: "./images/patterns/snake-spirit.jpg"
+        }
+    ]
+            },
+            "马": { 
+                title: "午马 · 驰风骁将", 
+                tagline: "骁勇奔腾，前程似锦", 
+                desc: "马象征着昂扬的斗志与自由，古时是重要的代步与征战伙伴，其纹样常寓意事业顺遂、马到成功。", 
+                interactiveColor: { r: 1.0, g: 0.4, b: 0.2 }, 
+                art: "./images/art6.jpg",
+                fortune: {
+                    money: "大吉 - 正偏财皆旺，财富积累快",
+                    career: "大吉 - 事业腾飞，机遇不断",
+                    love: "中平 - 顺其自然，缘分自来",
+                    health: "中上 - 活力满满，注意劳逸结合"
+                },
+                patterns: [
+        {
+            name: "奔马纹",
+            description: "奔腾的骏马纹样，象征勇往直前、事业顺遂，是汉唐时期的经典纹样，常见于石刻、壁画与织锦。",
+            image: "./images/patterns/horse-running.jpg"
+        },
+        {
+            name: "八骏纹",
+            description: "以周穆王八匹骏马为原型，寓意功成名就、前程似锦，多用于贵族服饰与器物，彰显身份与抱负。",
+            image: "./images/patterns/horse-eight.jpg"
+        }
+    ]
+            },
+            "羊": { 
+                title: "未羊 · 清和吉瑞", 
+                tagline: "温雅谦和，吉祥安康", 
+                desc: "羊象征着温顺与福气，‘羊’与‘祥’谐音，民间的羊形象常寓意吉祥如意，也代表着阖家的和睦美满。", 
+                interactiveColor: { r: 0.9, g: 0.9, b: 1.0 }, 
+                art: "./images/art7.jpg",
+                fortune: {
+                    money: "中吉 - 财运平稳，有意外收获",
+                    career: "中上 - 工作顺心，贵人扶持",
+                    love: "中吉 - 感情甜蜜，适合谈婚论嫁",
+                    health: "大吉 - 身体健康，无大病困扰"
+                },
+                patterns: [
+        {
+            name: "三羊开泰纹",
+            description: "三只羊的纹样，“羊”通“阳”，象征冬去春来、吉祥顺遂，是春节常见的吉祥纹样，多用于年画与瓷器。",
+            image: "./images/patterns/goat-three.jpg"
+        },
+        {
+            name: "卷草羊纹",
+            description: "羊纹与卷草纹结合，寓意丰衣足食、福气绵延，宋代多用于陶瓷装饰，体现雅致的审美追求。",
+            image: "./images/patterns/goat-grass.jpg"
+        }
+    ]
+            },
+            "猴": { 
+                title: "申猴 · 灵趣天纵", 
+                tagline: "机敏跳脱，福运自来", 
+                desc: "猴象征着机灵与活力，民间有‘猴骑羊’寓意‘吉祥’，其纹样也常关联封侯拜相，寓意仕途顺遂。", 
+                interactiveColor: { r: 1.0, g: 0.7, b: 0.0 }, 
+                art: "./images/art8.jpg",
+                fortune: {
+                    money: "中上 - 投资灵活，收益颇丰",
+                    career: "中吉 - 创意十足，易获突破",
+                    love: "中平 - 多点耐心，感情渐稳",
+                    health: "中平 - 注意视力保护，避免熬夜"
+                },
+                patterns: [
+        {
+            name: "封侯纹",
+            description: "“猴”通“侯”，以猴配蜂/枫的纹样，寓意“封官封侯”、仕途顺遂，是明清时期文人喜爱的装饰纹样。",
+            image: "./images/patterns/monkey-marquis.jpg"
+        },
+        {
+            name: "灵猴献寿纹",
+            description: "猴子捧寿桃的纹样，寓意长寿安康，常见于祝寿器物与饰品，体现对长辈的美好祝福。",
+            image: "./images/patterns/monkey-peach.jpg"
+        }
+    ]
+            },
+            "鸡": { 
+                title: "酉鸡 · 清啼报晓", 
+                tagline: "司晨守时，吉庆临门", 
+                desc: "鸡象征着勤勉与吉庆，‘鸡’与‘吉’谐音，民间的鸡形象常寓意驱邪避凶，也代表着光明与希望的到来。", 
+                interactiveColor: { r: 1.0, g: 0.9, b: 0.0 }, 
+                art: "./images/art9.jpg",
+                fortune: {
+                    money: "中平 - 财运平稳，开源节流",
+                    career: "中上 - 工作踏实，稳步提升",
+                    love: "中吉 - 沟通顺畅，感情升温",
+                    health: "中上 - 体质良好，注意口腔健康"
+                },
+                patterns: [
+        {
+            name: "雄鸡纹",
+            description: "啼鸣的雄鸡纹样，“鸡”通“吉”，象征吉祥如意、驱邪避凶，民间多用于年画，寓意报晓迎祥。",
+            image: "./images/patterns/rooster.jpg"
+        },
+        {
+            name: "百鸡纹",
+            description: "多只鸡的组合纹样，象征百吉临门、阖家欢乐，清代多用于织锦，是喜庆场景的经典装饰。",
+            image: "./images/patterns/rooster-hundred.jpg"
+        }
+    ]
+            },
+            "狗": { 
+                title: "戌狗 · 忠勇护佑", 
+                tagline: "赤诚忠信，阖家安和", 
+                desc: "狗象征着忠诚与守护，是人类相伴已久的伙伴，其纹样常寓意护宅平安，也代表着不离不弃的情义。", 
+                interactiveColor: { r: 0.8, g: 0.5, b: 0.2 }, 
+                art: "./images/art10.jpg",
+                fortune: {
+                    money: "中吉 - 正财稳定，有贵人相助",
+                    career: "中平 - 工作安稳，无大波澜",
+                    love: "中上 - 感情真挚，互敬互爱",
+                    health: "中吉 - 身体康健，注意保暖"
+                },
+                patterns: [
+        {
+            name: "守犬纹",
+            description: "蹲坐的家犬纹样，象征忠诚守护、家宅平安，民间多用于门饰与剪纸，体现对家园的守护祈愿。",
+            image: "./images/patterns/dog-guard.jpg"
+        },
+        {
+            name: "瑞犬纹",
+            description: "犬纹与祥云结合，寓意祥瑞降临、福气满门，宋代多用于陶瓷，是民间吉祥文化的重要体现。",
+            image: "./images/patterns/dog-auspicious.jpg"
+        }
+    ]
+            },
+            "猪": { 
+                title: "亥猪 · 福瑞安康", 
+                tagline: "憨态淳厚，诸事顺遂", 
+                desc: "猪象征着富足与福气，‘猪’与‘珠’‘诸’谐音，其纹样常搭配元宝元素，寓意五谷丰登、诸事圆满。", 
+                interactiveColor: { r: 1.0, g: 0.6, b: 0.7 }, 
+                art: "./images/art11.jpg",
+                fortune: {
+                    money: "大吉 - 财运亨通，财富积聚",
+                    career: "中吉 - 工作轻松，机遇暗藏",
+                    love: "大吉 - 缘分天定，喜事将近",
+                    health: "中平 - 注意体重管理，适当运动"
+                },
+                patterns: [
+        {
+            name: "肥猪拱门纹",
+            description: "肥硕的猪驮着元宝的纹样，象征招财进宝、五谷丰登，是春节经典纹样，寓意来年富足安康。",
+            image: "./images/patterns/pig-wealth.jpg"
+        },
+        {
+            name: "福猪纹",
+            description: "猪纹与“福”字结合，寓意福气满满、合家欢乐，明清多用于刺绣与年画，体现对幸福生活的向往。",
+            image: "./images/patterns/pig-blessing.jpg"
+        }
+    ]
+            },
+            "鼠": { 
+                title: "子鼠 · 灵动先锋", 
+                tagline: "机敏聪慧，岁序之首", 
+                desc: "鼠作为十二生肖之首，象征着顽强的生命力与敏锐的观察力。其纹样常带有铜钱图案，寓意财源广进。", 
+                interactiveColor: { r: 0.7, g: 0.8, b: 0.9 }, 
+                art: "./images/art0.jpg",
+                fortune: {
+                    money: "中上 - 理财有道，收益稳定",
+                    career: "中吉 - 思路清晰，易获认可",
+                    love: "中平 - 细水长流，感情稳定",
+                    health: "中上 - 身体康健，注意休息"
+                },
+                patterns: [
+        {
+            name: "锦鼠纹",
+            description: "以松鼠配葡萄为核心的纹样，“鼠”通“数”、“葡萄多籽”，象征多子多福、富贵满堂，常见于明清织锦与瓷器。",
+            image: "./images/patterns/rat-brocade.jpg"
+        },
+        {
+            name: "五鼠运财纹",
+            description: "五只老鼠围绕铜钱的纹样，寓意招财进宝、财运亨通，是民间喜闻乐见的吉祥纹样，多用于年画与饰品。",
+            image: "./images/patterns/rat-fortune.jpg"
+        }
+    ]
+            },
+            "牛": { 
+                title: "丑牛 · 勤恳拓荒", 
+                tagline: "厚德载物，脚踏实地", 
+                desc: "牛象征着耐力与奋斗。在民间艺术中，牛的形象往往与五谷丰登紧密相连，是辛勤耕耘的代名词。", 
+                interactiveColor: { r: 0.9, g: 0.7, b: 0.4 }, 
+                art: "./images/art1.jpg",
+                fortune: {
+                    money: "中平 - 财运平稳，勤劳致富",
+                    career: "中上 - 踏实肯干，晋升有望",
+                    love: "中吉 - 感情真挚，稳步发展",
+                    health: "大吉 - 体质强健，精力充沛"
+                },
+                patterns: [
+        {
+            name: "耕牛纹",
+            description: "以春耕的牛为原型，象征勤劳质朴、五谷丰登，是农耕文化的核心纹样，常见于民间剪纸与陶瓷装饰。",
+            image: "./images/patterns/ox-plow.jpg"
+        },
+        {
+            name: "卧牛纹",
+            description: "沉稳的卧牛造型纹样，寓意镇宅守财、安居乐业，盛行于唐宋时期的石刻与铜器，体现对安宁生活的祈愿。",
+            image: "./images/patterns/ox-lying.jpg"
+        }
+    ]
+            }
+        };
+        
+        // 新增生肖配对数据
+        const pairingData = {
+            "鼠鼠": "默契十足，同频共振！你们都是聪明机敏的实践者，对生活有共同的追求，相处时无需过多言语就能理解彼此。感情上细水长流，事业上互帮互助，是低调而稳固的组合。",
+            "鼠牛": "互补相生，安稳长久！鼠的灵活与牛的沉稳形成完美搭配，牛的踏实能给鼠带来安全感，鼠的聪慧能为牛打开新思路。感情中彼此包容，生活平淡却温馨，是细水长流的模范组合。",
+            "鼠虎": "活力碰撞，火花四溅！鼠的机智与虎的勇猛相得益彰，一起做事充满激情与创意，但需注意虎的强势与鼠的敏感，多些沟通就能化解矛盾，是充满活力的欢喜冤家。",
+            "鼠兔": "温柔相伴，岁月静好！兔的温婉能安抚鼠的躁动，鼠的灵动能给兔的生活带来惊喜。两人性格契合，相处和睦，感情中互相体贴，是让人羡慕的温馨组合。",
+            "鼠龙": "强强联合，前程似锦！鼠的智慧与龙的魄力结合，能创造出非凡成就，龙的格局带动鼠的发展，鼠的细致弥补龙的粗疏。感情上彼此欣赏，是事业与爱情双丰收的组合。",
+            "鼠蛇": "心有灵犀，默契无间！两者都是心思细腻的智者，互相吸引又彼此尊重，蛇的沉稳与鼠的机敏互补，相处时既有深度又有温度，是灵魂契合的灵魂伴侣。",
+            "鼠马": "动静相宜，互相成就！鼠的谨慎与马的洒脱形成鲜明对比，马能带动鼠走出舒适区，鼠能为马的冲动保驾护航。感情中充满新鲜感，是互相成长的活力组合。",
+            "鼠羊": "温柔以待，彼此滋养！羊的温和与鼠的灵动相得益彰，羊的包容能接纳鼠的小脾气，鼠的聪慧能为羊解决难题。相处和睦，感情细腻，是互相滋养的温暖组合。",
+            "鼠猴": "机智搭档，趣味横生！两者都是聪明伶俐的乐天派，在一起充满欢声笑语，思维同频，配合默契，既能一起闯事业，也能一起享受生活，是欢乐无限的最佳拍档。",
+            "鼠鸡": "务实组合，稳步前行！鼠的精明与鸡的勤勉相辅相成，两人都注重实际，做事有条理，一起奋斗能积累丰厚财富，感情中虽少浪漫但安稳可靠，是踏实过日子的组合。",
+            "鼠狗": "互相信任，真诚相伴！狗的忠诚与鼠的机敏互补，狗的正直能约束鼠的投机，鼠的灵活能给狗的生活带来转机。感情中真诚相待，彼此扶持，是值得托付的组合。",
+            "鼠猪": "福气满满，喜乐相伴！猪的憨厚能包容鼠的小计较，鼠的聪慧能为猪的生活规划蓝图。两人性格温和，相处融洽，感情中充满欢乐，是福气满满的幸福组合。",
+            "牛牛": "踏实相守，安稳一生！两只牛的组合沉稳务实，做事脚踏实地，互相理解彼此的固执，感情中虽少浪漫但无比坚定，是能一起吃苦也能一起享福的患难夫妻。",
+            "牛虎": "刚柔并济，携手共进！牛的沉稳能稳住虎的急躁，虎的魄力能带动牛的进取，两人一起做事既有冲劲又不失稳重，但需注意避免固执己见，多些退让就能和睦相处。",
+            "牛兔": "温和相伴，岁月静好！牛的踏实与兔的温婉相得益彰，兔的温柔能软化牛的倔强，牛的稳重能给兔带来安全感。相处和睦，感情平淡却真挚，是温馨美满的组合。",
+            "牛龙": "潜力无限，互相成就！牛的踏实为龙的宏图大志奠定基础，龙的格局让牛的努力更有价值。两人目标一致，携手奋斗，既能创造辉煌事业，也能拥有稳固感情。",
+            "牛蛇": "沉稳相守，默契十足！牛的踏实与蛇的内敛互补，两人都不善言辞但心意相通，蛇的智慧能为牛指点迷津，牛的忠诚能给蛇带来安全感，是低调而深情的组合。",
+            "牛马": "互补相生，共同成长！牛的沉稳能中和马的冲动，马的活力能带动牛的激情，两人性格互补，做事互相扶持，感情中虽有摩擦但能共同成长，是互相成就的组合。",
+            "牛羊": "和睦相处，温馨美满！两只温顺的生肖在一起，互相包容，互相体贴，没有激烈冲突，生活平淡却温馨，感情中彼此照顾，是让人羡慕的和睦家庭组合。",
+            "牛猴": "趣味组合，互相带动！猴的机灵能给牛的生活带来乐趣，牛的踏实能给猴带来安稳，两人性格互补，相处充满欢乐，是既能一起奋斗又能一起享受生活的组合。",
+            "牛鸡": "勤勉搭档，财富满盈！两者都是勤劳肯干的务实派，牛的踏实加上鸡的细致，做事效率高、成果好，一起奋斗能积累丰厚财富，感情中虽少浪漫但安稳可靠。",
+            "牛狗": "忠诚相伴，互相信赖！牛的憨厚与狗的忠诚完美契合，两人都重情义、守承诺，互相扶持，彼此信任，感情稳固，是能共患难的真情组合。",
+            "牛猪": "福气组合，安稳富足！牛的勤劳与猪的福气结合，日子越过越红火，猪的乐观能感染牛的沉闷，牛的踏实能给猪带来安稳。相处和睦，是富足美满的幸福组合。",
+            "虎虎": "双虎并驱，气场强大！两只虎的组合充满力量与激情，做事果断，执行力强，但需注意避免互不相让，多些包容与尊重，就能成为所向披靡的强势组合。",
+            "虎兔": "刚柔相济，温柔守护！虎的勇猛能保护兔的温柔，兔的温婉能软化虎的戾气，两人性格互补，感情中虎主动付出，兔温柔回应，是充满安全感的甜蜜组合。",
+            "虎龙": "龙虎相争，亦敌亦友！两者都是气场强大的强者，在一起既有竞争也有合作，能力相当，互相欣赏，若能放下执念携手合作，就能创造非凡成就，是相爱相杀的强势组合。",
+            "虎蛇": "神秘吸引，互相试探！虎的直爽与蛇的内敛形成独特吸引力，蛇的智慧能折服虎的勇猛，虎的真诚能打动蛇的防备，相处充满挑战却又无法抗拒，是充满张力的组合。",
+            "虎马": "活力四射，激情无限！两只生肖都充满活力与闯劲，在一起做事雷厉风行，生活充满激情，感情中热烈直接，是能一起闯天下的热血组合。",
+            "虎羊": "互补相生，彼此滋养！虎的强势能保护羊的温和，羊的包容能化解虎的戾气，两人性格互补，相处中互相学习，感情中彼此珍惜，是互相滋养的温暖组合。",
+            "虎猴": "机智对决，趣味横生！猴的机灵能对付虎的强势，虎的勇猛能震慑猴的调皮，两人在一起既有较量也有默契，做事充满创意，是趣味十足的欢喜冤家。",
+            "虎鸡": "强强联手，务实高效！虎的魄力与鸡的细致结合，做事既有冲劲又有条理，两人都目标明确，一起奋斗能事半功倍，感情中虽少浪漫但效率极高，是务实的事业型组合。",
+            "虎狗": "忠诚相伴，互相信任！虎的勇猛与狗的忠诚相得益彰，狗的正直能约束虎的鲁莽，虎的保护能给狗带来安全感，感情中真诚相待，是互相信任的可靠组合。",
+            "虎猪": "刚柔相济，福气满满！虎的强势与猪的憨厚互补，猪的包容能接纳虎的脾气，虎的保护能给猪带来安稳，相处中充满反差萌，是福气满满的幸福组合。",
+            "兔兔": "温柔相守，岁月静好！两只兔的组合温柔和睦，彼此理解，互相体贴，感情细腻，生活平淡却温馨，没有激烈冲突，是让人羡慕的和谐组合。",
+            "兔龙": "龙凤呈祥，天作之合！兔的温婉与龙的尊贵相得益彰，龙的格局能带动兔的发展，兔的温柔能安抚龙的急躁。感情中彼此欣赏，是富贵又温馨的完美组合。",
+            "兔蛇": "温柔与智慧的邂逅！兔的温婉能打动蛇的内心，蛇的智慧能为兔指引方向，两人性格契合，相处和睦，感情中互相滋养，是灵魂契合的温柔组合。",
+            "兔马": "动静相宜，互相吸引！兔的安静与马的活泼形成鲜明对比，互相吸引又互相欣赏，马能给兔的生活带来激情，兔能给马的生活带来宁静，是充满新鲜感的组合。",
+            "兔羊": "温柔加倍，和睦美满！两只温顺的生肖在一起，互相包容，互相体贴，相处融洽，感情中充满柔情，生活平淡却温馨，是和睦幸福的家庭组合。",
+            "兔猴": "趣味相伴，欢乐无限！猴的机灵能给兔的生活带来惊喜，兔的温柔能包容猴的调皮，两人在一起充满欢声笑语，是欢乐无限的开心组合。",
+            "兔鸡": "细致组合，生活美满！兔的温柔与鸡的勤勉互补，鸡的细致能把生活打理得井井有条，兔的包容能接纳鸡的挑剔，相处和睦，是生活美满的温馨组合。",
+            "兔狗": "真诚相伴，互相信赖！狗的忠诚与兔的温柔相得益彰，狗的守护能给兔带来安全感，兔的体贴能温暖狗的内心，感情中真诚相待，是值得托付的组合。",
+            "兔猪": "福气相伴，温馨幸福！猪的憨厚与兔的温柔互补，猪的福气能给兔的生活带来好运，兔的体贴能照顾猪的生活，相处和睦，感情甜蜜，是幸福满满的组合。",
+            "龙龙": "双龙并驱，气场相合！你们都有着强烈的进取心和领导力，合作时能迸发出强大能量，但需注意沟通方式，避免因强势产生摩擦。感情上彼此欣赏，是事业与生活的最佳拍档。",
+            "龙蛇": "龙虎风云，默契相生！龙的魄力与蛇的智慧完美结合，蛇的沉稳能辅佐龙的宏图，龙的格局能让蛇的才华得以施展。感情中彼此理解，是能共渡难关的灵魂伴侣。",
+            "龙马": "龙马精神，前程似锦！龙的霸气与马的洒脱相得益彰，一起做事充满激情与冲劲，目标一致，携手并进，既能创造辉煌事业，也能拥有热烈感情，是充满正能量的组合。",
+            "龙羊": "尊贵与温柔的邂逅！龙的气场能保护羊的温和，羊的包容能软化龙的强势，两人性格互补，相处和睦，感情中互相尊重，是尊贵又温馨的组合。",
+            "龙猴": "机智搭档，所向披靡！龙的魄力与猴的机灵结合，做事既有格局又有方法，互相配合默契，能攻克各种难题，感情中充满趣味，是事业与生活的最佳拍档。",
+            "龙鸡": "强强联合，富贵双全！龙的尊贵与鸡的勤勉互补，两人都有上进心，一起奋斗能积累丰厚财富，感情中虽少浪漫但安稳可靠，是富贵双全的组合。",
+            "龙狗": "互相信任，携手共进！龙的魄力与狗的忠诚相得益彰，狗的正直能约束龙的鲁莽，龙的保护能给狗带来安全感，感情中真诚相待，是互相信赖的可靠组合。",
+            "龙猪": "福气相伴，富贵荣华！龙的霸气与猪的福气结合，既能享受荣华富贵，又能拥有安稳生活，猪的憨厚能包容龙的脾气，龙的能力能给猪带来富足，是福气满满的组合。",
+            "蛇蛇": "心有灵犀，深度契合！两只蛇的组合心思细腻，互相理解彼此的内敛，感情中深沉而执着，做事沉稳老练，是能共渡难关的灵魂伴侣。",
+            "蛇马": "动静结合，互相成就！蛇的沉稳与马的活力互补，马能带动蛇走出封闭，蛇能为马的冲动保驾护航，感情中充满张力，是互相成长的活力组合。",
+            "蛇羊": "温柔相伴，彼此滋养！蛇的智慧与羊的温和相得益彰，羊的包容能接纳蛇的内敛，蛇的保护能给羊带来安全感，相处和睦，感情细腻，是互相滋养的组合。",
+            "蛇猴": "智慧搭档，默契十足！蛇的沉稳与猴的机灵互补，两人都是聪明人，配合默契，做事高效，感情中互相欣赏，是能一起闯事业的最佳拍档。",
+            "蛇鸡": "细致组合，精益求精！蛇的缜密与鸡的细致结合，做事力求完美，一起奋斗能取得卓越成就，感情中虽少浪漫但安稳可靠，是务实的事业型组合。",
+            "蛇狗": "真诚相待，互相信任！蛇的智慧与狗的忠诚互补，狗的正直能打动蛇的内心，蛇的保护能给狗带来安全感，感情中真诚相待，是值得托付的组合。",
+            "蛇猪": "福气与智慧的结合！蛇的聪慧能为猪的生活规划蓝图，猪的憨厚能包容蛇的内敛，两人性格互补，相处和睦，感情中充满温暖，是福气满满的组合。",
+            "马马": "活力四射，并肩前行！两只马的组合充满激情与冲劲，一起做事雷厉风行，互相鼓励，共同进步，但需注意避免冲动行事，多些冷静思考就能所向披靡。",
+            "马羊": "温柔与活力的碰撞！马的洒脱与羊的温和互补，羊的包容能接纳马的冲动，马的活力能给羊的生活带来惊喜，相处和睦，感情中充满新鲜感，是温暖又有活力的组合。",
+            "马猴": "趣味搭档，欢乐无限！马的洒脱与猴的机灵结合，在一起充满欢声笑语，思维活跃，配合默契，既能一起闯天下，也能一起享受生活，是欢乐无限的组合。",
+            "马鸡": "务实组合，效率出众！马的冲劲与鸡的细致互补，两人做事既有速度又有质量，一起奋斗能快速取得成功，感情中虽少浪漫但安稳可靠，是务实的事业型组合。",
+            "马狗": "忠诚相伴，互相信任！马的洒脱与狗的忠诚相得益彰，狗的守护能给马带来安全感，马的活力能给狗的生活带来激情，感情中真诚相待，是互相信赖的组合。",
+            "马猪": "福气与活力的结合！马的冲劲与猪的福气互补，猪的憨厚能包容马的冲动，马的活力能给猪的生活带来惊喜，相处中充满欢乐，是福气满满的活力组合。",
+            "羊羊": "温柔相守，和睦美满！两只羊的组合温和包容，互相体贴，感情细腻，生活平淡却温馨，没有激烈冲突，是让人羡慕的和谐家庭组合。",
+            "羊猴": "趣味相伴，互相带动！猴的机灵能给羊的生活带来乐趣，羊的温和能包容猴的调皮，两人性格互补，相处充满欢乐，是互相成长的开心组合。",
+            "羊鸡": "勤勉组合，生活美满！羊的温和与鸡的细致互补，鸡的勤勉能把生活打理得井井有条，羊的包容能接纳鸡的挑剔，相处和睦，是生活美满的温馨组合。",
+            "羊狗": "真诚相伴，互相信赖！狗的忠诚与羊的温和相得益彰，狗的守护能给羊带来安全感，羊的体贴能温暖狗的内心，感情中真诚相待，是值得托付的组合。",
+            "羊猪": "福气满满，温馨幸福！两只生肖都自带福气，相处和睦，互相包容，感情中充满温暖，生活富足又美满，是让人羡慕的幸福组合。",
+            "猴猴": "机智搭档，欢乐无限！两只猴的组合聪明伶俐，思维活跃，在一起充满欢声笑语，配合默契，既能一起闯事业，也能一起享受生活，是欢乐无限的最佳拍档。",
+            "猴鸡": "务实组合，精益求精！猴的机灵与鸡的细致互补，两人做事既有创意又有条理，一起奋斗能取得卓越成就，感情中虽少浪漫但安稳可靠，是务实的事业型组合。",
+            "猴狗": "互相信任，真诚相伴！猴的机灵与狗的忠诚互补，狗的正直能约束猴的调皮，猴的智慧能为狗解决难题，感情中真诚相待，是互相信赖的组合。",
+            "猴猪": "福气与趣味的结合！猴的机灵能给猪的生活带来乐趣，猪的憨厚能包容猴的调皮，两人相处充满欢乐，感情中互相照顾，是福气满满的开心组合。",
+            "鸡鸡": "勤勉相守，踏实度日！两只鸡的组合勤劳肯干，做事认真负责，互相监督，一起奋斗能积累丰厚财富，感情中虽少浪漫但安稳可靠，是踏实过日子的组合。",
+            "鸡狗": "真诚相伴，互相信任！鸡的勤勉与狗的忠诚相得益彰，狗的守护能给鸡带来安全感，鸡的细致能把生活打理得井井有条，感情中真诚相待，是安稳可靠的组合。",
+            "鸡猪": "福气与勤勉的结合！鸡的勤勉能创造财富，猪的福气能守住财富，两人性格互补，相处和睦，感情中互相包容，是富足美满的幸福组合。",
+            "狗狗": "忠诚相守，互相信赖！两只狗的组合真诚坦率，互相信任，感情坚定，一起面对风雨，是能共患难的真情组合，生活安稳而踏实。",
+            "狗猪": "福气相伴，温馨幸福！狗的忠诚与猪的憨厚互补，狗的守护能给猪带来安全感，猪的福气能给狗的生活带来好运，相处和睦，感情甜蜜，是幸福满满的组合。",
+            "猪猪": "福气满满，喜乐相伴！两只猪的组合憨厚可爱，互相包容，生活富足，感情中充满欢乐，没有烦恼，是福气满满、无忧无虑的幸福组合。"
+        };
+        
+        const zodiacData = {};
+        const P_COUNT = 25000;
+        let scene, camera, renderer, controls, composer, material, geometry;
+        
+        // 2. 初始化动态背景网格
+        function initBgGrid() {
+            const canvas = document.getElementById('bg-grid');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            function drawGrid() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                const isLight = document.body.classList.contains('theme-light');
+                ctx.strokeStyle = isLight ? 'rgba(212, 175, 55, 0.1)' : 'rgba(255, 215, 0, 0.1)';
+                ctx.lineWidth = 1;
+                
+                // 绘制横线
+                const hGap = 50;
+                for (let y = 0; y < canvas.height; y += hGap) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(canvas.width, y);
+                    ctx.stroke();
+                }
+                
+                // 绘制竖线
+                const vGap = 50;
+                for (let x = 0; x < canvas.width; x += vGap) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvas.height);
+                    ctx.stroke();
+                }
+            }
+            
+            drawGrid();
+            window.addEventListener('resize', () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                drawGrid();
+            });
+            // 主题切换时重新绘制网格
+            window.addEventListener('themeChange', drawGrid);
+        }
+        
+        // 3. 初始化Three.js场景
+        function initScene() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 0, 50);
+            renderer = new THREE.WebGLRenderer({ antialias: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.enableZoom = false; 
+            composer = new EffectComposer(renderer);
+            composer.addPass(new RenderPass(scene, camera));
+            const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.0, 0.5, 0.7);
+            composer.addPass(bloom);
+        }
+        
+        // 4. 采样逻辑
+        async function loadAndSample() {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            const size = 512;
+            canvas.width = size; canvas.height = size;
+            for (let i = 0; i < zodiacs.length; i++) {
+                const name = zodiacs[i];
+                try {
+                    const img = await new Promise((res, rej) => {
+                        const it = new Image();
+                        it.crossOrigin = "Anonymous";
+                        it.src = `./images/${i}.png`;
+                        it.onload = () => res(it);
+                        it.onerror = rej;
+                    });
+                    ctx.clearRect(0, 0, size, size);
+                    ctx.drawImage(img, 0, 0, size, size);
+                    const data = ctx.getImageData(0, 0, size, size).data;
+                    const pts = [];
+                    for (let y = 0; y < size; y++) {
+                        for (let x = 0; x < size; x++) {
+                            if (data[(y * size + x) * 4 + 3] > 120) pts.push({ x: (x/size-0.5)*45, y: (0.5-y/size)*45 });
+                        }
+                    }
+                    const pos = new Float32Array(P_COUNT * 3);
+                    for (let j = 0; j < P_COUNT; j++) {
+                        const p = pts[Math.floor(Math.random() * pts.length)] || {x:0, y:0};
+                        pos[j*3] = p.x; pos[j*3+1] = p.y; pos[j*3+2] = (Math.random()-0.5)*2;
+                    }
+                    zodiacData[name] = pos;
+                } catch (e) {
+                    zodiacData[name] = new Float32Array(P_COUNT * 3).map(() => (Math.random()-0.5)*50);
+                }
+            }
+            startSystem();
+        }
+        
+        // 5. 粒子系统（完全替换原startSystem函数，修复变量传递问题）
+    function startSystem() {
+        geometry = new THREE.BufferGeometry();
+        const initPos = zodiacData["龙"];
+        geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(initPos), 3));
+        geometry.setAttribute('target', new THREE.BufferAttribute(new Float32Array(initPos), 3));
+        // 新增烟花颜色属性（每个粒子随机初始颜色）
+        const fireworkColors = new Float32Array(P_COUNT * 3);
+        for (let i = 0; i < P_COUNT * 3; i += 3) {
+            const hue = Math.random() * 0.1 + 0.9; // 红色-橙色-金色区间
+            const saturation = 0.8 + Math.random() * 0.2;
+            const lightness = 0.4 + Math.random() * 0.3;
+            const rgb = hslToRgb(hue, saturation, lightness);
+            fireworkColors[i] = rgb.r;
+            fireworkColors[i + 1] = rgb.g;
+            fireworkColors[i + 2] = rgb.b;
+        }
+        geometry.setAttribute('fireworkColor', new THREE.BufferAttribute(fireworkColors, 3));
+        
+        material = new THREE.ShaderMaterial({
+            uniforms: {
+                uTime: { value: 0 },
+                uProgress: { value: 0 },
+                uMouse: { value: new THREE.Vector3(999, 999, 0) },
+                uInteractiveColor: { value: new THREE.Color(1.0, 0.9, 0.4) },
+                uExplode: { value: 0 },
+                uFirework: { value: 0 },
+                uFireworkCenter: { value: new THREE.Vector3(0, 0, 0) }
+            },
+            vertexShader: `
+                uniform float uTime; 
+                uniform float uProgress; 
+                uniform vec3 uMouse;
+                uniform float uFirework;
+                uniform vec3 uFireworkCenter;
+                attribute vec3 target; 
+                attribute vec3 fireworkColor;
+                varying float vBright;
+                varying vec3 vFireworkColor;
+                void main() {
+                    vec3 pos = mix(position, target, uProgress);
+                    vFireworkColor = fireworkColor;
+        
+                    // 鼠标挤开逻辑
+                    float dMouse = distance(pos, uMouse);
+                    float radius = 20.0;
+                    float strength = 0.5;
+                    if(dMouse < radius) {
+                        vec3 dir = normalize(pos - uMouse);
+                        float force = (1.0 - dMouse / radius) * strength;
+                        pos += dir * force;
+                    }
+        
+                    // 基础粒子动画
+                    pos.z += sin(uTime * 1.2 + pos.x * 0.3) * 0.2;
+                    pos.x += sin(uTime * 2.0 + pos.y * 0.2) * 0.15;
+                    pos.y += cos(uTime * 1.5 + pos.x * 0.2) * 0.15;
+        
+                    // 烟花效果优化
+                    if(uFirework > 0.0) {
+                        vec3 dir = normalize(pos - uFireworkCenter);
+                        float distToCenter = distance(pos, uFireworkCenter);
+                        float explodeStrength = (1.0 - distToCenter / 30.0) * uFirework * 8.0;
+                        float timeDecay = 1.0 - smoothstep(0.0, 1.0, uTime * 0.5);
+                        pos += dir * explodeStrength * timeDecay + 
+                               vec3(
+                                   (sin(pos.x * 2.0) * 0.5),
+                                   (cos(pos.y * 2.0) * 0.5),
+                                   (sin(pos.z * 2.0) * 0.5)
+                               ) * uFirework;
+                    }
+        
+                    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+                    float pointSize = (2.0 + fract(sin(dot(pos.xy, vec2(12.7, 7.3)))*437.5)*3.0) * (45.0 / -mvPos.z);
+                    if(uFirework > 0.0) pointSize *= 1.5;
+                    gl_PointSize = pointSize;
+                    gl_Position = projectionMatrix * mvPos;
+                    vBright = clamp(1.0 - (dMouse / 12.0), 0.0, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 uInteractiveColor; 
+                uniform float uFirework;
+                uniform float uTime; // 修复：新增uTime uniform传递
+                varying float vBright;
+                varying vec3 vFireworkColor;
+                void main() {
+                    float d = distance(gl_PointCoord, vec2(0.5));
+                    if(d > 0.5) discard;
+                    
+                    vec3 col;
+                    if(uFirework > 0.0) {
+                        float centerBright = pow(1.0 - d * 2.0, 2.0);
+                        col = mix(vFireworkColor, vec3(1.0, 0.9, 0.2), centerBright * 0.8);
+                        col *= 1.0 + sin(uTime * 10.0) * 0.1; // 修复：现在uTime可正常使用
+                    } else {
+                        vec3 base = vec3(1.0, 0.8, 0.4);
+                        col = mix(base, uInteractiveColor, vBright + pow(1.0-d*2.0, 3.0));
+                    }
+                    
+                    float alpha = (0.5 - d) * 1.4;
+                    if(uFirework > 0.0) alpha *= 1.2;
+                    gl_FragColor = vec4(col, alpha);
+                }
+            `,
+            transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        scene.add(new THREE.Points(geometry, material));
+        createButtons();
+        morph("龙");
+
+        animate();
+        
+        window.addEventListener('mousedown', () => {
+            gsap.fromTo(material.uniforms.uExplode, { value: 2.0 }, { value: 0, duration: 1.0, ease: "power2.out" });
+        });
+        
+        window.addEventListener('scroll', () => {
+            const backToTop = document.getElementById('back-to-top');
+            if (window.scrollY > 300) {
+                backToTop.classList.add('show');
+            } else {
+                backToTop.classList.remove('show');
+            }
+        });
+    }
+        
+        // 6. 按钮创建
+        function createButtons() {
+            const g = document.getElementById('btn-group');
+            zodiacs.forEach(n => {
+                const b = document.createElement('button');
+                b.innerText = n;
+                b.onclick = () => {
+                    document.querySelectorAll('.controls button').forEach(btn => btn.classList.remove('active'));
+                    b.classList.add('active');
+                    morph(n);
+                };
+                if (n === "龙") b.classList.add('active');
+                g.appendChild(b);
+            });
+        }
+        
+        // 7. 核心联动逻辑
+        function morph(name) {
+            const d = zodiacContent[name];
+            if (!d) return;
+            
+            geometry.setAttribute('target', new THREE.BufferAttribute(zodiacData[name], 3));
+            gsap.to(material.uniforms.uProgress, { 
+                value: 1, 
+                duration: 2, 
+                ease: "power2.inOut", 
+                onComplete: () => {
+                    geometry.setAttribute('position', new THREE.BufferAttribute(zodiacData[name], 3));
+                    material.uniforms.uProgress.value = 0;
+                }
+            });
+            
+            gsap.to(material.uniforms.uInteractiveColor.value, { 
+                r: d.interactiveColor.r, 
+                g: d.interactiveColor.g, 
+                b: d.interactiveColor.b, 
+                duration: 2 
+            });
+            
+            gsap.to("#text-card", { opacity: 0, y: 20, duration: 0.4, onComplete: () => {
+                document.getElementById('info-title').innerText = d.title;
+                document.getElementById('info-tagline').innerText = d.tagline;
+                document.getElementById('info-desc').innerText = d.desc;
+                document.getElementById('info-img').src = d.art || "";
+                
+                document.getElementById('fortune-title').innerText = `${d.title.split('·')[0]} · 年度运势`;
+                document.getElementById('fortune-money').innerText = d.fortune.money;
+                document.getElementById('fortune-career').innerText = d.fortune.career;
+                document.getElementById('fortune-love').innerText = d.fortune.love;
+                document.getElementById('fortune-health').innerText = d.fortune.health;
+                
+                const fortuneCard = document.getElementById('fortune-card');
+                if (fortuneCard.style.opacity === "0") {
+                    gsap.to(fortuneCard, { opacity: 1, y: 0, duration: 0.6 });
+                }
+                
+                gsap.to("#text-card", { opacity: 1, y: 0, duration: 0.6 });
+            }});
+        }
+
+       // 1. 修复筛选按钮生成（去重）
+function createPatternFilters() {
+    const filterContainer = document.querySelector('.pattern-filters');
+    filterContainer.innerHTML = ''; // 清空旧按钮
+    
+    // 先加“全部”按钮
+    const allBtn = document.createElement('button');
+    allBtn.className = 'pattern-filter-btn active';
+    allBtn.dataset.zodiac = 'all';
+    allBtn.textContent = '全部';
+    allBtn.addEventListener('click', () => filterPatterns('all'));
+    filterContainer.appendChild(allBtn);
+
+    // 生肖数组去重（避免重复生成按钮）
+    const uniqueZodiacs = [...new Set(zodiacs)];
+    uniqueZodiacs.forEach(zodiac => {
+        const btn = document.createElement('button');
+        btn.className = 'pattern-filter-btn';
+        btn.dataset.zodiac = zodiac;
+        btn.textContent = zodiac;
+        btn.addEventListener('click', () => filterPatterns(zodiac));
+        filterContainer.appendChild(btn);
+    });
+}
+
+// 2. 修复卡片生成（去重）
+function createPatternCards() {
+    const gridContainer = document.getElementById('patterns-grid');
+    gridContainer.innerHTML = ''; // 清空旧卡片
+
+    // 生肖数组去重（避免重复生成卡片）
+    const uniqueZodiacs = [...new Set(zodiacs)];
+    uniqueZodiacs.forEach(zodiac => {
+        if (zodiacContent[zodiac] && zodiacContent[zodiac].patterns) {
+            // 纹样数据也去重（防止数据里重复）
+            const uniquePatterns = [...new Set(zodiacContent[zodiac].patterns)];
+            uniquePatterns.forEach(pattern => {
+                const card = document.createElement('div');
+                card.className = 'pattern-card';
+                card.dataset.zodiac = zodiac;
+                
+                card.innerHTML = `
+                    <div class="pattern-image-container">
+                        <img src="${pattern.image}" alt="${pattern.name}" class="pattern-image">
+                        <span class="pattern-zodiac-tag">${zodiac}</span>
+                    </div>
+                    <div class="pattern-info">
+                        <h3 class="pattern-name">${pattern.name}</h3>
+                        <p class="pattern-description">${pattern.description}</p>
+                    </div>
+                `;
+                gridContainer.appendChild(card);
+            });
+        }
+    });
+}
+
+// 筛选纹样
+function filterPatterns(zodiac) {
+    // 更新按钮状态
+    document.querySelectorAll('.pattern-filter-btn').forEach(btn => {
+        const isActive = (zodiac === 'all' && btn.dataset.zodiac === 'all') 
+                        || (zodiac !== 'all' && btn.dataset.zodiac === zodiac);
+        btn.classList.toggle('active', isActive);
+    });
+    
+    // 1. 先把所有卡片统一“隐藏预备”（避免闪烁）
+    const allCards = document.querySelectorAll('.pattern-card');
+    allCards.forEach(card => {
+        card.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        card.style.opacity = '0';
+        card.style.transform = 'scale(0.8)';
+    });
+
+    // 2. 延迟后，只显示符合条件的卡片
+    setTimeout(() => {
+        allCards.forEach(card => {
+            const shouldShow = zodiac === 'all' || card.dataset.zodiac === zodiac;
+            if (shouldShow) {
+                card.style.display = 'block';
+                // 渐显动画
+                setTimeout(() => {
+                    card.style.opacity = '1';
+                    card.style.transform = 'scale(1)';
+                }, 50);
+            } else {
+                card.style.display = 'none'; // 直接隐藏不符合的
+            }
+        });
+    }, 300);
+}
+
+// 页面加载完成后初始化纹样展示
+let isPatternFilterInited = false;
+window.addEventListener('DOMContentLoaded', () => {
+    if (isPatternFilterInited) return; // 已执行过则跳过
+    isPatternFilterInited = true;
+    createPatternFilters();
+    createPatternCards();
+});
+        
+ function updateParticles() {
+    if (!particleSystem) return;
+
+    const positions = particleGeometry.attributes.position.array;
+    const particleCount = particles.length;
+
+    for (let i = 0; i < particleCount; i++) {
+      const i3 = i * 3;
+      const p = particles[i];
+
+      if (is3DMode) {
+        // 3D动画逻辑
+        p.angle += p.speed;
+        positions[i3] = p.x * Math.cos(p.angle) - p.y * Math.sin(p.angle);
+        positions[i3 + 1] = p.x * Math.sin(p.angle) + p.y * Math.cos(p.angle);
+        positions[i3 + 2] = p.z + Math.sin(p.angle * 2) * 0.5;
+      } else {
+        // 2D动画逻辑
+        p.angle += p.speed;
+        positions[i3] = p.x + Math.cos(p.angle) * 2;
+        positions[i3 + 1] = p.y + Math.sin(p.angle) * 2;
+      }
+    }
+
+    particleGeometry.attributes.position.needsUpdate = true;
+  }
+
+
+        // 8. 动画循环
+        function animate() {
+            requestAnimationFrame(animate);
+            if(material) material.uniforms.uTime.value += 0.02;
+            controls.update();
+            composer.render();
+        }
+        
+        // 9. 鼠标追踪
+        const ray = new THREE.Raycaster();
+        const mv = new THREE.Vector2();
+        window.addEventListener('mousemove', (e) => {
+            mv.x = (e.clientX/window.innerWidth)*2-1;
+            mv.y = -(e.clientY/window.innerHeight)*2+1;
+            ray.setFromCamera(mv, camera);
+            const t = new THREE.Vector3();
+            ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1), 0), t);
+            if(material) material.uniforms.uMouse.value.copy(t);
+        });
+        
+        // 10. 新增功能实现
+        // 主题切换
+        window.toggleTheme = function() {
+            document.body.classList.toggle('theme-light');
+            // 触发背景网格重绘
+            window.dispatchEvent(new Event('themeChange'));
+            // 粒子颜色适配
+            const isLight = document.body.classList.contains('theme-light');
+            gsap.to(material.uniforms.uInteractiveColor.value, {
+                r: isLight ? 0.8 : 1.0,
+                g: isLight ? 0.6 : 0.9,
+                b: isLight ? 0.2 : 0.4,
+                duration: 0.5
+            });
+        };
+        
+        // 生肖配对计算
+        window.calculatePairing = function() {
+            const zodiac1 = document.getElementById('pair-1').value;
+            const zodiac2 = document.getElementById('pair-2').value;
+            const key = zodiac1 + zodiac2;
+            const reverseKey = zodiac2 + zodiac1;
+            const result = pairingData[key] || pairingData[reverseKey] || "缘分天定，珍惜彼此！每一对生肖组合都有其独特的魅力，只要互相包容、真诚相待，就能收获美满幸福。";
+            
+            document.getElementById('pair-result-title').innerText = `${zodiac1} & ${zodiac2} · 配对结果`;
+            document.getElementById('pair-result-desc').innerText = result;
+            
+            // 配对动画
+            gsap.fromTo("#pair-result", { opacity: 0.8, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.3 });
+        };
+        
+        // 滚动到配对模块
+        window.scrollToPairing = function() {
+            gsap.to(window, {
+                scrollTo: { y: document.getElementById('pairing-section').offsetTop - 100 },
+                duration: 0.8,
+                ease: "power2.out"
+            });
+        };
+        
+        // 粒子烟花触发函数（完全替换原函数，修复DOM删除逻辑）
+    window.launchFirework = function() {
+        const centers = [
+            new THREE.Vector3((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, 0),
+            new THREE.Vector3((Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25, 0),
+            new THREE.Vector3((Math.random() - 0.5) * 22, (Math.random() - 0.5) * 22, 0)
+        ];
+        
+        centers.forEach((center, index) => {
+            setTimeout(() => {
+                material.uniforms.uFireworkCenter.value.copy(center);
+                gsap.fromTo(material.uniforms.uFirework, 
+                    { value: 1.2 }, 
+                    { value: 0, duration: 2.5, ease: "power3.out" }
+                );
+            }, index * 300);
+        });
+        
+        const container = document.getElementById('firework-container');
+        const fireworkCount = 100;
+        for (let i = 0; i < fireworkCount; i++) {
+            const firework = document.createElement('div');
+            const size = 3 + Math.random() * 5;
+            firework.style.position = 'absolute';
+            firework.style.width = `${size}px`;
+            firework.style.height = `${size}px`;
+            const colors = [
+                'rgb(255, 69, 0)', 'rgb(255, 140, 0)', 'rgb(255, 215, 0)', 
+                'rgb(255, 193, 37)', 'rgb(255, 235, 59)', 'rgb(255, 165, 0)'
+            ];
+            firework.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            firework.style.borderRadius = '50%';
+            firework.style.left = `${Math.random() * 100}vw`;
+            firework.style.top = `${Math.random() * 100}vh`;
+            firework.style.opacity = '0.9';
+            const angle = Math.random() * Math.PI * 2;
+            const distance = 30 + Math.random() * 80;
+            const transform = `translate(${Math.cos(angle) * distance}px, ${Math.sin(angle) * distance}px) scale(${2 + Math.random() * 3})`;
+            firework.style.transition = `all ${0.8 + Math.random() * 1.2}s ease-out`;
+            container.appendChild(firework);
+            
+            // 修复：使用let而非var，避免闭包变量污染
+            setTimeout(() => {
+                firework.style.transform = transform;
+                firework.style.opacity = '0';
+                setTimeout(() => {
+                    // 修复：判断元素存在再删除，避免DOM报错
+                    if (container.contains(firework)) {
+                        container.removeChild(firework);
+                    }
+                }, 1200);
+            }, 10 + Math.random() * 300);
+        }
+    };
+
+    // 新增HSL转RGB工具函数（放在launchFirework后，无修改）
+    function hslToRgb(h, s, l) {
+        let r, g, b;
+        if (s === 0) {
+            r = g = b = l;
+        } else {
+            const hue2rgb = (p, q, t) => {
+                if (t < 0) t += 1;
+                if (t > 1) t -= 1;
+                if (t < 1/6) return p + (q - p) * 6 * t;
+                if (t < 1/2) return q;
+                if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+                return p;
+            };
+            const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+            const p = 2 * l - q;
+            r = hue2rgb(p, q, h + 1/3);
+            g = hue2rgb(p, q, h);
+            b = hue2rgb(p, q, h - 1/3);
+        }
+        return { r: Math.round(r * 255) / 255, g: Math.round(g * 255) / 255, b: Math.round(b * 255) / 255 };
+    }
+        
+        // 节日彩蛋触发
+        window.triggerEasterEgg = function() {
+            // 播放彩蛋动画
+            gsap.fromTo("#festival-badge", { scale: 1 }, { scale: 1.2, duration: 0.3, yoyo: true, repeat: 1 });
+            
+            // 显示彩蛋提示
+            alert("🎉 彩蛋解锁成功！祝你岁岁平安，万事如意！\n\n偷偷告诉你：点击粒子烟花按钮，有惊喜哦～");
+            
+            // 触发粒子特效
+            gsap.fromTo(material.uniforms.uExplode, { value: 3.0 }, { value: 0, duration: 1.5, ease: "power2.out" });
+        };
+        
+        // 回到顶部功能（修复兼容问题）
+        window.scrollToTop = function() {
+            gsap.to(window, { 
+            scrollTo: { y: 0, autoKill: true }, // 明确指定y轴滚动到顶部
+            duration: 0.8, 
+            ease: "power2.out",
+            overwrite: true // 避免重复触发冲突
+            });
+        };
+
+        // 监听滚动，为元素添加进入动画
+function handleScrollAnimations() {
+    const fortuneCard = document.getElementById('fortune-card');
+    const patternsSection = document.getElementById('patterns-section');
+    const scrollPosition = window.scrollY + window.innerHeight;
+    
+    // 运势卡片动画
+    if (fortuneCard.offsetTop < scrollPosition - 100) {
+        fortuneCard.style.opacity = '1';
+        fortuneCard.style.transform = 'translateY(0)';
+    }
+    
+    // 纹样区域动画
+    if (patternsSection && patternsSection.offsetTop < scrollPosition - 100) {
+        patternsSection.style.opacity = '1';
+        patternsSection.style.transform = 'translateY(0)';
+    }
+}
+ /* 【新增】添加滚动监听（绑定滚动动画函数） */
+window.addEventListener('scroll', handleScrollAnimations);
+    // 初始检查滚动动画
+    handleScrollAnimations();
+     // 新增滚动进度条逻辑
+        const scrollTop = window.scrollY;
+        const docHeight = document.body.scrollHeight - window.innerHeight;
+        const scrollPercent = (scrollTop / docHeight) * 100;
+        document.querySelector('.scroll-progress').style.width = scrollPercent + '%';
+    
+/* 【新增】DOMContentLoaded监听（初始化纹样展示） */
+window.addEventListener('DOMContentLoaded', () => {
+    createPatternFilters();
+    createPatternCards();
+    
+    // 初始化纹样区域样式（配合滚动动画）
+    const patternsSection = document.getElementById('patterns-section');
+    if (patternsSection) {
+        patternsSection.style.opacity = '0';
+        patternsSection.style.transform = 'translateY(30px)';
+        patternsSection.style.transition = 'opacity 0.8s ease, transform 0.8s ease';
+    }
+});
+
+
+
+        // 年份查询功能
+        window.queryZodiac = function() {
+            const year = document.getElementById('year-input').value;
+            if(!year || year < 1900 || year > 2024) {
+                alert("请输入1900-2024之间的有效年份！");
+                return;
+            }
+            const index = (year - 4) % 12;
+            const targetName = zodiacs[index >= 0 ? index : index + 12];
+            document.querySelectorAll('.controls button').forEach(btn => {
+                if (btn.innerText === targetName) {
+                    btn.click();
+                }
+            });
+            gsap.to(window, { scrollTo: { y: document.getElementById('article-section').offsetTop - 100 }, duration: 0.8 });
+        };
+        
+        // 核心：给返回顶部按钮绑定点击事件
+document.addEventListener('DOMContentLoaded', function() {
+    // 找到按钮元素
+    const backBtn = document.getElementById('back-to-top');
+    // 确保按钮存在再绑定事件（避免报错）
+    if (backBtn) {
+        backBtn.addEventListener('click', function() {
+            // 平滑滚动到页面顶部
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth' // 平滑动画，去掉则瞬间回到顶部
+            });
+        });
+    }
+});
+
+
+
+/* 放在返回顶部按钮代码之后，滚动进度条代码之前 */
+   // 鼠标轨迹粒子（优化版：连贯拖尾）
+const particles = [];
+const particleContainer = document.createElement('div');
+particleContainer.style.position = 'fixed';
+particleContainer.style.top = '0';
+particleContainer.style.left = '0';
+particleContainer.style.width = '100%';
+particleContainer.style.height = '100%';
+particleContainer.style.pointerEvents = 'none';
+particleContainer.style.zIndex = '5';
+document.body.appendChild(particleContainer);
+
+// 生肖字符库
+const zodiacChars = ['鼠','牛','虎','兔','龙','蛇','马','羊','猴','鸡','狗','猪'];
+// 新增：控制粒子生成间隔（避免卡顿，同时保证连贯）
+let lastParticleTime = 0;
+const particleInterval = 10; // 每10ms生成一个粒子（越小越连贯）
+
+function initParticles() {
+    // 清除现有粒子
+    if (particleGeometry) {
+      particleGeometry.dispose();
+      scene.remove(particleSystem); // 确保scene是全局变量（你的Three.js场景）
+    }
+
+    // 创建粒子几何体
+    particleGeometry = new THREE.BufferGeometry();
+    const particleCount = 1500;
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+
+    // 清空原有数组（复用const particles，只清内容，不重新赋值）
+    particles.length = 0; 
+
+    const baseColor = currentZodiac ? currentZodiac.interactiveColor : { r: 1.0, g: 0.8, b: 0.2 };
+
+    for (let i = 0; i < particleCount; i++) {
+      const i3 = i * 3;
+      let x, y, z;
+
+      if (is3DMode) {
+        // 3D模式 - 球形分布
+        const radius = 10 + Math.random() * 30;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI;
+        x = radius * Math.sin(phi) * Math.cos(theta);
+        y = radius * Math.sin(phi) * Math.sin(theta);
+        z = radius * Math.cos(phi);
+      } else {
+        // 2D模式 - 平面分布
+        x = (Math.random() - 0.5) * 80;
+        y = (Math.random() - 0.5) * 80;
+        z = 0; // 固定在Z=0平面
+      }
+
+      // 存储粒子初始位置（复用const particles，push操作合法）
+      particles.push({
+        x, y, z,
+        speed: 0.01 + Math.random() * 0.03,
+        angle: Math.random() * Math.PI * 2
+      });
+
+      positions[i3] = x;
+      positions[i3 + 1] = y;
+      positions[i3 + 2] = z;
+
+      // 粒子颜色
+      colors[i3] = baseColor.r;
+      colors[i3 + 1] = baseColor.g;
+      colors[i3 + 2] = baseColor.b;
+    }
+
+    particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    particleGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    // 创建粒子材质
+    const particleMaterial = new THREE.PointsMaterial({
+      size: 0.2,
+      vertexColors: THREE.VertexColors,
+      transparent: true,
+      opacity: 0.8,
+      sizeAttenuation: true
+    });
+
+    // 创建粒子系统（确保particleSystem是全局变量）
+    particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+    scene.add(particleSystem);
+  }
+
+function toggle3DMode() {
+    is3DMode = !is3DMode;
+    MODE_BUTTON.classList.toggle('active', is3DMode);
+    MODE_BUTTON.textContent = is3DMode ? '2D模式' : '3D模式';
+    
+    // 调整相机位置（camera是全局Three.js相机）
+    if (is3DMode) {
+      camera.position.z = 60;
+      controls.enableZoom = true;
+      controls.enableRotate = true;
+    } else {
+      camera.position.z = 50;
+      controls.enableZoom = false;
+      controls.enableRotate = false;
+      controls.reset();
+    }
+    
+    // 调用initParticles（此时函数已声明，可正常调用）
+    initParticles();
+  }
+
+
+// 监听鼠标移动（优化生成逻辑）
+document.addEventListener('mousemove', (e) => {
+    const now = Date.now();
+    // 控制生成频率，避免粒子过多卡顿，同时保证连贯
+    if (now - lastParticleTime < particleInterval) return;
+    lastParticleTime = now;
+
+    // 放宽粒子数量限制（从20→30，拖尾更长）
+    if (particles.length > 30) {
+        // 移除最旧的粒子，而非直接停止生成（保证拖尾不中断）
+        const oldestParticle = particles.shift();
+        if (oldestParticle) particleContainer.removeChild(oldestParticle);
+    }
+    
+    const particle = document.createElement('span');
+    particle.style.position = 'absolute';
+    particle.style.left = e.clientX + 'px';
+    particle.style.top = e.clientY + 'px';
+    // 优化颜色：增加透明度渐变，衔接更自然
+    particle.style.color = `rgba(255, 215, 0, ${Math.random() * 0.6 + 0.4})`;
+    // 优化大小：小范围随机，拖尾更均匀
+    particle.style.fontSize = `${Math.random() * 6 + 10}px`;
+    particle.style.pointerEvents = 'none';
+    // 延长动画时长（从0.8s→1.2s），轨迹更连贯
+    particle.style.transition = 'all 1.2s ease-out';
+    // 随机轻微偏移，避免粒子重叠，拖尾更有层次
+    particle.style.transform = `translate(${Math.random() * 8 - 4}px, ${Math.random() * 8 - 4}px)`;
+    particle.textContent = zodiacChars[Math.floor(Math.random() * 12)];
+    
+    particleContainer.appendChild(particle);
+    particles.push(particle);
+    
+    // 粒子平滑移动+消失（优化动画曲线）
+    setTimeout(() => {
+        // 缓慢上移+轻微旋转，轨迹更流畅
+        particle.style.transform = `translate(${Math.random() * 12 - 6}px, -25px) rotate(${Math.random() * 15 - 7.5}deg)`;
+        particle.style.opacity = '0';
+        // 延迟移除，保证拖尾完整
+        setTimeout(() => {
+            if (particleContainer.contains(particle)) {
+                particleContainer.removeChild(particle);
+                const index = particles.indexOf(particle);
+                if (index > -1) particles.splice(index, 1);
+            }
+        }, 1200); // 与transition时长一致
+    }, 10);
+});
+
+// 新增：初始化时将left/top转换为transform（避免位置错乱）
+window.addEventListener('load', () => {
+ // 初始化执行
+        initBgGrid();
+        initScene();
+        loadAndSample();
+
+    const uiPanel = document.getElementById('ui-panel');
+    // 把初始left/top转为transform，统一位置计算方式
+    const initLeft = uiPanel.offsetLeft;
+    const initTop = uiPanel.offsetTop;
+    uiPanel.style.left = '0';
+    uiPanel.style.top = '0';
+    uiPanel.style.transform = `translate(${initLeft}px, ${initTop}px)`;
+});
+// 新增：跳转至Untitled-1.html的函数
+function switchToUntitled1() {
+    // 关键：确保文件路径正确（两个文件在同一目录下，直接写文件名即可）
+    window.location.href = "Untitled-1.html";
+}
+    </script>
+</body>
+</html>
